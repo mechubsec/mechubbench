@@ -712,8 +712,8 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         server_version=server_version,
         corpus_sha=matrix.corpus_content_sha,
         skills_rev=lambda: _skills_rev(skills_dir),
-        find_candidates=lambda since, known, fits: watch.find_candidates(
-            since, known, http, fits=fits
+        find_candidates=lambda since, known, fits, problems: watch.find_candidates(
+            since, known, http, fits=fits, problems=problems
         ),
         pick=pick,
         download=lambda c, chosen: swap.download(c, chosen, Path(args.download_root)),

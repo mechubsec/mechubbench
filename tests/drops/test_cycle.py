@@ -95,7 +95,7 @@ class Fakes:
     def names(self) -> list[str]:
         return [event[0] for event in self.events]
 
-    def _find(self, since, known_keys, fits):
+    def _find(self, since, known_keys, fits, problems):
         self._event("find", since)
         fresh = [c for c in self.candidates
                  if f"{c.lab}/{c.family}/{c.variant}".lower() not in known_keys]
@@ -511,6 +511,18 @@ def test_publish_skips_note_with_missing_manifest(fakes, clock):
 
 def test_candidate_without_fits_call_is_picked(fakes, clock):
     _seed_reference(fakes)
-    fakes.deps.find_candidates = lambda since, known, fits: [CAND]
+    fakes.deps.find_candidates = lambda since, known, fits, problems: [CAND]
     report = run_cycle(clock, fakes.deps, dry_run=False)
     assert report.graded == [CAND_KEY]
+
+
+def test_watch_problems_reach_the_report(fakes, clock):
+    _seed_reference(fakes)
+
+    def find(since, known, fits, problems):
+        problems.append("release watch: skipped google: 503")
+        return []
+
+    fakes.deps.find_candidates = find
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert "release watch: skipped google: 503" in report.problems

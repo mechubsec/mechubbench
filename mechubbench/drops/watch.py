@@ -59,7 +59,8 @@ def _has_gguf(repo: str, http: httpx.Client) -> bool:
     response = http.get(
         f"{HF_BASE}/api/models/{repo}/tree/main", params={"recursive": 1}
     )
-    if response.status_code == 404:
+    # Unauthenticated HF answers 401 for a repo that does not exist; 403 = gated.
+    if response.status_code in (401, 403, 404):
         return False
     response.raise_for_status()
     return any(
@@ -75,24 +76,32 @@ def _find_gguf_repo(author: str, name: str, http: httpx.Client) -> str | None:
     return None
 
 
+def _author_models(author: str, http: httpx.Client) -> list[dict]:
+    """The author's 50 newest models; raises on any HTTP or JSON failure."""
+    response = http.get(
+        f"{HF_BASE}/api/models",
+        params={"author": author, "sort": "createdAt", "direction": -1, "limit": 50},
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 def _releases(
-    since: str, known_keys: set[str], http: httpx.Client
+    since: str, known_keys: set[str], http: httpx.Client, problems: list[str]
 ) -> dict[tuple[str, str], list[tuple[float, str, str, str, str]]]:
-    """Group eligible new releases by (lab, family); tuples sort by size."""
+    """Group eligible new releases by (lab, family); tuples sort by size.
+
+    An author whose listing fails is skipped and recorded in ``problems``.
+    """
     known_families = {key.rpartition("/")[0] for key in known_keys}
     families: dict[tuple[str, str], list[tuple[float, str, str, str, str]]] = {}
     for author in LAB_ALLOWLIST:
-        response = http.get(
-            f"{HF_BASE}/api/models",
-            params={
-                "author": author,
-                "sort": "createdAt",
-                "direction": -1,
-                "limit": 50,
-            },
-        )
-        response.raise_for_status()
-        for model in response.json():
+        try:
+            models = _author_models(author, http)
+        except (httpx.HTTPError, ValueError) as exc:
+            problems.append(f"release watch: skipped {author}: {exc}")
+            continue
+        for model in models:
             repo_id, created = model["id"], model.get("createdAt", "")
             owner, _, name = repo_id.partition("/")
             if owner != author or created < since:
@@ -119,21 +128,35 @@ def find_candidates(
     known_keys: set[str],
     http: httpx.Client,
     fits: Callable[[Candidate], bool] | None = None,
+    problems: list[str] | None = None,
 ) -> list[Candidate]:
     """Return newest-first candidates since ``since``, one per family.
 
     A family with any variant already in ``known_keys`` is skipped. Per family
     the largest variant with a GGUF is returned; when ``fits`` is given, the
-    largest variant with a GGUF for which ``fits(candidate)`` is true.
+    largest variant with a GGUF for which ``fits(candidate)`` is true. An
+    author whose Hub requests fail (other than a missing or gated repo) is
+    skipped and recorded in ``problems``; the other authors still count.
     """
+    problems = [] if problems is None else problems
+    failed: set[str] = set()
     chosen: list[Candidate] = []
-    for (author, family), entries in _releases(since, known_keys, http).items():
+    for (author, family), entries in _releases(since, known_keys, http,
+                                               problems).items():  # fmt: skip
+        if author in failed:
+            continue
         for _, variant, repo_id, name, created in sorted(entries, reverse=True):
-            gguf_repo = _find_gguf_repo(author, name, http)
+            try:
+                gguf_repo = _find_gguf_repo(author, name, http)
+            except (httpx.HTTPError, ValueError) as exc:
+                problems.append(f"release watch: skipped {author}: {exc}")
+                failed.add(author)
+                break
             if not gguf_repo:
                 continue
             candidate = Candidate(author, family, variant, repo_id, gguf_repo, created)
             if fits is None or fits(candidate):
                 chosen.append(candidate)
                 break
-    return sorted(chosen, key=lambda cand: cand.created, reverse=True)
+    kept = [cand for cand in chosen if cand.lab not in failed]
+    return sorted(kept, key=lambda cand: cand.created, reverse=True)

@@ -63,7 +63,8 @@ class CycleDeps:
     server_version: Callable[[], str]
     corpus_sha: Callable[[], str]
     skills_rev: Callable[[], str]
-    find_candidates: Callable[[str, set[str], Callable], list[Candidate]]
+    # (since, known keys, fits, problems): per-author Hub failures go to problems
+    find_candidates: Callable[[str, set[str], Callable, list[str]], list[Candidate]]
     pick: Callable[[Candidate], Pick | None]
     download: Callable[[Candidate, Pick], list[Path]]
     apply_config: Callable[..., str | None]  # (path, text, model_id, expect_present)
@@ -337,7 +338,7 @@ class _Cycle:
         since = (self.now_fn().date() - timedelta(days=WATCH_DAYS)).isoformat()
         known = {row.key for row in self.rows}
         try:
-            found = self.deps.find_candidates(since, known, fits)
+            found = self.deps.find_candidates(since, known, fits, self.report.problems)
         except Exception as exc:  # noqa: BLE001 - HF outage: try again next run
             self.report.problems.append(f"release watch failed: {exc}")
             return []
