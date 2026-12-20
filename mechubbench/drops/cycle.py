@@ -336,7 +336,7 @@ class _Cycle:
             return True
 
         since = (self.now_fn().date() - timedelta(days=WATCH_DAYS)).isoformat()
-        known = {row.key for row in self.rows}
+        known = {row.key for row in self.rows} | {REF_KEY}
         try:
             found = self.deps.find_candidates(since, known, fits, self.report.problems)
         except Exception as exc:  # noqa: BLE001 - HF outage: try again next run

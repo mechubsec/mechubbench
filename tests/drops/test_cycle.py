@@ -547,3 +547,11 @@ def test_llama_swap_loads_first_shard_never_mtp_draft(fakes, clock):
     assert report.graded == [CAND_KEY]
     shard = fakes.root / "drops" / CAND.gguf_repo / files[1]
     assert f"-m {shard}\n" in seen[0] and "dflash" not in seen[0]
+
+
+def test_watch_never_lists_the_reference_family(fakes, clock):
+    qwen4 = Candidate("Qwen", "Qwen4", "35B-A3B", "Qwen/Qwen4-35B-A3B",
+                      "unsloth/Qwen4-35B-A3B-GGUF", "2026-12-19T00:00:00Z")  # fmt: skip
+    fakes.candidates = [qwen4, CAND]
+    report = run_cycle(clock, fakes.deps, dry_run=True)  # empty ledger: no ref row
+    assert REF_KEY not in report.skipped and CAND_KEY in report.skipped
