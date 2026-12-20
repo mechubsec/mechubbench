@@ -189,3 +189,21 @@ def test_download_rejects_path_escape(tmp_path):
         download(
             cand, Pick("Q8_0", ["../evil.gguf"], 1), tmp_path, client=httpx.Client()
         )
+
+
+def test_apply_config_removal_rolls_back_when_server_unreachable(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text("old")
+    restarts = []
+    error = apply_config(
+        path,
+        "new",
+        "drop-x",
+        restart=lambda: restarts.append(1),
+        list_models=lambda: None,
+        timeout=0.05,
+        poll_interval=0.01,
+        expect_present=False,
+    )
+    assert error is not None and path.read_text() == "old"
+    assert len(restarts) == 2

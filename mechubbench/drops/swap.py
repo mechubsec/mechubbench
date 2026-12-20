@@ -82,13 +82,14 @@ def _systemctl_restart() -> None:
     )
 
 
-def _fetch_model_ids(base_url: str = SWAP_URL) -> list[str]:
+def _fetch_model_ids(base_url: str = SWAP_URL) -> list[str] | None:
+    """Return served model ids, or None when llama-swap does not answer."""
     try:
         response = httpx.get(f"{base_url}/v1/models", timeout=5)
         response.raise_for_status()
         return [m["id"] for m in response.json().get("data", [])]
     except (httpx.HTTPError, ValueError, KeyError):
-        return []
+        return None
 
 
 def apply_config(
@@ -96,7 +97,7 @@ def apply_config(
     new_text: str,
     model_id: str,
     restart: Callable[[], None] = _systemctl_restart,
-    list_models: Callable[[], list[str]] = _fetch_model_ids,
+    list_models: Callable[[], list[str] | None] = _fetch_model_ids,
     timeout: float = 60,
     poll_interval: float = 1,
     expect_present: bool = True,
@@ -132,7 +133,9 @@ def _restart_and_wait(restart, list_models, model_id, timeout, poll_interval, pr
         return f"llama-swap restart failed: {exc}"
     deadline = time.monotonic() + timeout
     while True:
-        if (model_id in list_models()) == present:
+        ids = list_models()
+        # None = unreachable: never counts as verified, even for removals.
+        if ids is not None and (model_id in ids) == present:
             return None
         if time.monotonic() >= deadline:
             state = "appear in" if present else "leave"

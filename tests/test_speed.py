@@ -48,3 +48,41 @@ def test_speed_probe_missing_timings_raises():
     )
     with pytest.raises(ValueError):
         speed_probe("http://x", "m", client=client)
+
+
+def test_speed_probe_disables_prompt_cache():
+    import json
+
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.read()))
+        return httpx.Response(
+            200,
+            json={
+                "timings": {
+                    "prompt_n": 1,
+                    "prompt_per_second": 1,
+                    "predicted_n": 1,
+                    "predicted_per_second": 1,
+                }
+            },
+        )
+
+    speed_probe(
+        "http://x", "m", client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    assert len(bodies) == 2 and all(b["cache_prompt"] is False for b in bodies)
+
+
+def test_speed_probe_missing_any_key_raises():
+    import pytest
+
+    timings = {"prompt_per_second": 1, "predicted_per_second": 1}
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(200, json={"timings": timings})
+        )
+    )
+    with pytest.raises(ValueError):
+        speed_probe("http://x", "m", client=client)

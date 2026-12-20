@@ -24,6 +24,7 @@ def speed_probe(
         "max_tokens": 256,
         "temperature": 0,
         "stream": False,
+        "cache_prompt": False,  # else run 2 reuses run 1's KV cache
     }
     timings: dict = {}
     for _ in range(2):
@@ -32,8 +33,10 @@ def speed_probe(
         )
         response.raise_for_status()
         timings = response.json().get("timings") or {}
-    if "prompt_per_second" not in timings or "predicted_per_second" not in timings:
-        raise ValueError("llama-server response has no timings")
+    required = ("prompt_n", "prompt_per_second", "predicted_n", "predicted_per_second")
+    missing = [key for key in required if key not in timings]
+    if missing:
+        raise ValueError(f"llama-server timings missing {missing}")
     return {
         "prompt_tps": timings["prompt_per_second"],
         "gen_tps": timings["predicted_per_second"],
