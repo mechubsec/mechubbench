@@ -194,7 +194,7 @@ class _Matrix:
         if run.model_id:
             cell["model_id"] = run.model_id
         measured = {"wall_s": round(run.wall_seconds, 1), "usage": _usage(run.usage),
-                    "raw_usage": run.raw_usage,
+                    "raw_usage": run.raw_usage, "tool_calls": run.tool_calls,
                     "final_message": run.final_message}  # fmt: skip
         if run.infra_error:
             return {**measured, "outcome": "infra_error", "reason": run.infra_error}

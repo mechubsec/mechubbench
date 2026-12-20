@@ -16,7 +16,7 @@ from . import core, guard, inventory, matrix, redact, report, runner
 from .clients.base import load_clients
 from .clients.claude_code import ClaudeCodeDriver
 from .clients.codex import CodexDriver
-from .clients.hermes import HermesDriver, ollama_models
+from .clients.hermes import HermesDriver, openai_models
 
 logger = logging.getLogger(__name__)
 
@@ -438,7 +438,11 @@ def cmd_lint(args: argparse.Namespace) -> int:
 
 
 def _matrix_entries(config: dict, wanted: list[str]) -> list[tuple]:
-    """Build (client, model, driver) entries; Hermes expands per Ollama model."""
+    """Build (client, model, driver) entries; Hermes expands per served model.
+
+    With ``skills`` configured Hermes yields two arms per model: ``hermes``
+    (no skills) and ``hermes+skills``.
+    """
     entries = []
     for client in wanted:
         settings = config[client]
@@ -447,21 +451,37 @@ def _matrix_entries(config: dict, wanted: list[str]) -> list[tuple]:
         elif client == "codex":
             entries.append((client, settings["model"], CodexDriver()))
         elif client == "hermes":
-            driver = HermesDriver(settings["ollama_url"])
+            base_url = settings["base_url"]
             models = settings["models"]
-            if models == "ollama":
-                # Embedding models cannot chat; they would only add infra errors.
-                models = [
-                    name
-                    for name in ollama_models(settings["ollama_url"])
-                    if "embed" not in name
-                ]
+            if models == "llama-swap":
+                models = openai_models(base_url)
+            # issd-* ids are never benchmarked; excluded ones come from config.
             excluded = set(settings.get("exclude", []))
-            models = [model for model in models if model not in excluded]
-            entries.extend((client, model, driver) for model in models)
+            models = [
+                model for model in models
+                if not model.startswith("issd-") and model not in excluded
+            ]  # fmt: skip
+            plain = HermesDriver(base_url)
+            entries.extend((client, model, plain) for model in models)
+            if settings.get("skills"):
+                with_skills = HermesDriver(
+                    base_url,
+                    skills_dir=Path(settings["skills_dir"]).expanduser(),
+                    skills=settings["skills"],
+                )
+                entries.extend((f"{client}+skills", model, with_skills)
+                               for model in models)  # fmt: skip
         else:
             raise ValueError(f"unknown client {client!r}")
     return entries
+
+
+def _client_timeouts(config: dict, wanted: list[str]) -> dict[str, int]:
+    """Per-client timeout; ``hermes+skills`` shares the ``hermes`` budget."""
+    timeouts = {name: config[name].get("timeout_s", 900) for name in wanted}
+    if "hermes" in timeouts:
+        timeouts["hermes+skills"] = timeouts["hermes"]
+    return timeouts
 
 
 def _record_golden(args: argparse.Namespace) -> int:
@@ -547,7 +567,7 @@ def cmd_matrix(args: argparse.Namespace) -> int:
             server_version,
             golden,
             hosts=hosts,
-            timeouts={name: config[name].get("timeout_s", 900) for name in wanted},
+            timeouts=_client_timeouts(config, wanted),
             resume=args.resume,
             server_version_overridden=bool(args.server_version),
         )

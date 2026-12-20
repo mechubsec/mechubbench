@@ -22,15 +22,15 @@ from mechubbench.clients.base import (
     run_in_group,
 )
 
-PROVIDER = "bench-ollama"
+PROVIDER = "bench-openai"
 MAX_TURNS = 30
 
 
-def ollama_models(url: str) -> list[str]:
-    """Return the model names an Ollama server offers (GET /api/tags)."""
-    response = httpx.get(f"{url.rstrip('/')}/api/tags", timeout=10)
+def openai_models(base_url: str) -> list[str]:
+    """Return the model ids an OpenAI-compatible server offers (GET /models)."""
+    response = httpx.get(f"{base_url.rstrip('/')}/models", timeout=10)
     response.raise_for_status()
-    return [model["name"] for model in response.json().get("models", [])]
+    return [model["id"] for model in response.json().get("data", [])]
 
 
 def parse_hermes(stdout: str, usage_file: Path | None) -> Parsed:
@@ -42,16 +42,21 @@ def parse_hermes(stdout: str, usage_file: Path | None) -> Parsed:
     live, fixture ``hermes_max_turns.jsonl``): a model failure.
     """
     events = json_lines(stdout)
+    tool_calls = [
+        {"name": event.get("name"), "input": json.dumps(event.get("input"))}
+        for event in events
+        if event.get("type") == "tool_use"
+    ]
     model_id = next(
         (event.get("model") for event in events if event.get("subtype") == "init"), None
     )
     result = next((event for event in events if event.get("type") == "result"), None)
     if result is None:
-        return Parsed("", None, model_id)
+        return Parsed("", None, model_id, tool_calls=tool_calls)
     final = result.get("text") or ""
     raw = {key: result[key] for key in ("tokens", "duration_ms") if key in result}
     if result.get("error"):
-        return Parsed(final, None, model_id, raw)
+        return Parsed(final, None, model_id, raw, tool_calls=tool_calls)
     # shortcut: Hermes marks the turn cap only by exit_code 1 with no error;
     # if another error-less non-zero exit appears, match it here.
     cap = f"turn cap ({MAX_TURNS}) reached" if result.get("exit_code") else None
@@ -65,41 +70,45 @@ def parse_hermes(stdout: str, usage_file: Path | None) -> Parsed:
         counts = [tokens.get(key) for key in ("input", "output", "cache_read")]
         counts.append(tokens.get("cache_write"))
     if counts[0] is None:
-        return Parsed(final, None, model_id, raw)
-    return Parsed(final, AttemptUsage(*counts), model_id, raw, cap)
+        return Parsed(final, None, model_id, raw, tool_calls=tool_calls)
+    return Parsed(final, AttemptUsage(*counts), model_id, raw, cap, tool_calls)
 
 
 class HermesDriver:
-    """Runs Hermes with only the bench MCP toolset against an Ollama provider."""
+    """Runs Hermes with only the bench MCP toolset on an OpenAI-compatible server."""
 
     max_turns = MAX_TURNS
 
     def __init__(
         self,
-        ollama_url: str,
+        base_url: str,
+        skills_dir: Path | None = None,
+        skills: list[str] | None = None,
         tmp_root: Path | None = None,
         runner: Callable[..., subprocess.CompletedProcess] = run_in_group,
     ):
-        self.ollama_url = ollama_url.rstrip("/")
+        self.base_url = base_url.rstrip("/")
+        self.skills_dir = skills_dir
+        self.skills = skills or []
         self.tmp_root = tmp_root
         self.runner = runner
 
     def warm_up(self, model: str) -> str | None:
-        """Load ``model`` into Ollama with a one-token generate (untimed).
+        """Load ``model`` in the server with a one-token completion (untimed).
 
         Returns:
-            None when Ollama answered, else a one-line error for the manifest.
+            None when the server answered, else a one-line error for the manifest.
         """
         try:
             response = httpx.post(
-                f"{self.ollama_url}/api/generate",
-                json={"model": model, "prompt": "ok", "stream": False,
-                      "keep_alive": "30m", "options": {"num_predict": 1}},
-                timeout=600,
+                f"{self.base_url}/chat/completions",
+                json={"model": model, "max_tokens": 1,
+                      "messages": [{"role": "user", "content": "ok"}]},
+                timeout=1800,
             )  # fmt: skip
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            return f"Ollama warm-up of {model} failed: {str(exc)[:200]}"
+            return f"warm-up of {model} failed: {str(exc)[:200]}"
         return None
 
     def run(
@@ -108,10 +117,10 @@ class HermesDriver:
         """Run one prompt in a throwaway HERMES_HOME and return the outcome."""
         home = isolated_home(self.tmp_root)
         try:
-            base_url = f"{self.ollama_url}/v1"
+            url = self.base_url
             config = {
-                "model": {"provider": PROVIDER, "default": model, "base_url": base_url},
-                "providers": {PROVIDER: {"base_url": base_url, "default_model": model}},
+                "model": {"provider": PROVIDER, "default": model, "base_url": url},
+                "providers": {PROVIDER: {"base_url": url, "default_model": model}},
                 # Hermes interpolates ${BENCH_TOKEN} from the env at load time.
                 "mcp_servers": {
                     "bench": {
@@ -121,6 +130,10 @@ class HermesDriver:
                 },
             }
             (home / "config.yaml").write_text(yaml.safe_dump(config))
+            skill_args = []
+            for name in self.skills:
+                shutil.copytree(self.skills_dir / name, home / "skills" / name)
+                skill_args += ["-s", name]
             argv = [
                 "hermes", "chat", "-q", prompt, "--oneshot",
                 "--format", "stream-json",
@@ -132,6 +145,7 @@ class HermesDriver:
                 # server-name alias selects the bench tools; built-ins stay off.
                 "-t", "bench",
                 "--source", "tool",
+                *skill_args,
             ]  # fmt: skip
             return execute(
                 argv,

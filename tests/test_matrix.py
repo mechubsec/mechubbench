@@ -116,6 +116,7 @@ def test_pass_first_try(tmp_path, monkeypatch):
             "usage": {"input": 100, "output": 20, "cache_read": None,
                        "cache_write": None},
             "raw_usage": None,
+            "tool_calls": [],
             "final_message": "pass",
             "commits": {"bench-srx440": []},
         }
@@ -283,8 +284,8 @@ def test_cli_matrix_wires_tokens_version_and_hermes(tmp_path, monkeypatch):
     (tmp_path / "golden.json").write_text("{}")
     (tmp_path / "clients.yaml").write_text(
         "codex: {model: gpt-6.2-astra, timeout_s: 60}\n"
-        "hermes: {models: ollama, exclude: [gemma4], ollama_url: 'http://o:11434',"
-        " timeout_s: 90}\n"
+        "hermes: {models: llama-swap, exclude: [gemma4], base_url: 'http://o:8081/v1',"
+        " timeout_s: 90, skills_dir: /s, skills: [srx-nat]}\n"
     )
     scenario = tmp_path / "s.yaml"
     scenario.write_text("id: read-explain\nprompt: hi\n")
@@ -308,8 +309,8 @@ def test_cli_matrix_wires_tokens_version_and_hermes(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cli.runner, "MCPClient", FakeOperator)
     monkeypatch.setattr(
-        cli, "ollama_models",
-        lambda url: ["qwen3:32b", "nomic-embed-text:latest", "gemma4", "glm"],
+        cli, "openai_models",
+        lambda url: ["qwen3:32b", "issd-x", "gemma4", "glm"],
     )  # fmt: skip
     monkeypatch.setattr(cli.matrix, "run_matrix", fake_run_matrix)
     args = cli.build_parser().parse_args([
@@ -325,10 +326,11 @@ def test_cli_matrix_wires_tokens_version_and_hermes(tmp_path, monkeypatch):
     assert args.func(args) == 0
     assert seen == {
         "entries": [("codex", "gpt-6.2-astra"), ("hermes", "qwen3:32b"),
-                    ("hermes", "glm")],
+                    ("hermes", "glm"), ("hermes+skills", "qwen3:32b"),
+                    ("hermes+skills", "glm")],
         "token": TOKEN,
         "version": "2.8.1",
-        "timeouts": {"codex": 60, "hermes": 90},
+        "timeouts": {"codex": 60, "hermes": 90, "hermes+skills": 90},
         "overridden": False,
     }  # fmt: skip
 
@@ -552,7 +554,7 @@ def test_warm_up_once_per_model_and_failure_skips_model(tmp_path, monkeypatch):
             self.warmed.append(model)
             return self.failure
 
-    cold = Warming([], failure="Ollama warm-up of m1 failed: refused")
+    cold = Warming([], failure="warm-up of m1 failed: refused")
     warm = Warming(["pass", "pass"])
     manifest = matrix.run_matrix(
         [SCENARIO, second], [("hermes", "m1", cold), ("hermes", "m2", warm)],
@@ -563,7 +565,7 @@ def test_warm_up_once_per_model_and_failure_skips_model(tmp_path, monkeypatch):
     assert warm.warmed == ["m2"] and len(warm.calls) == 2
     assert {c["model"] for c in manifest["results"]} == {"m2"}
     assert manifest["notes"] == [
-        "hermes m1: not run, Ollama warm-up of m1 failed: refused"
+        "hermes m1: not run, warm-up of m1 failed: refused"
     ]
 
 

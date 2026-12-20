@@ -15,7 +15,7 @@ from mechubbench.clients import claude_code
 from mechubbench.clients.base import run_in_group, write_back
 from mechubbench.clients.claude_code import ClaudeCodeDriver, parse_claude
 from mechubbench.clients.codex import CodexDriver, isolated_catalog, parse_codex
-from mechubbench.clients.hermes import HermesDriver, ollama_models, parse_hermes
+from mechubbench.clients.hermes import HermesDriver, openai_models, parse_hermes
 
 FIXTURES = Path(__file__).parent / "fixtures" / "clients"
 
@@ -30,6 +30,18 @@ def fixture(name: str) -> str:
     return (FIXTURES / name).read_text()
 
 
+class RecordedCall:
+    """One runner invocation: its argv and a snapshot of the isolated home."""
+
+    def __init__(self, argv: list[str], home_files: list[str]):
+        self.argv = argv
+        self.home_files = home_files
+
+    def home_had(self, relative_path: str) -> bool:
+        """True when the isolated home held ``relative_path`` during the run."""
+        return relative_path in self.home_files
+
+
 class FakeRunner:
     """Stands in for subprocess.run and records the call."""
 
@@ -40,6 +52,7 @@ class FakeRunner:
         self.argv: list[str] = []
         self.env: dict[str, str] = {}
         self.home_files: list[str] = []
+        self.calls: list[RecordedCall] = []
 
     def __call__(self, argv, **kwargs):
         self.argv = argv
@@ -48,6 +61,7 @@ class FakeRunner:
             str(path.relative_to(kwargs["cwd"]))
             for path in Path(kwargs["cwd"]).rglob("*")
         )
+        self.calls.append(RecordedCall(argv, self.home_files))
         if self.raise_timeout:
             raise subprocess.TimeoutExpired(argv, kwargs["timeout"], output=self.stdout)
         return subprocess.CompletedProcess(argv, self.returncode, self.stdout, "")
@@ -169,7 +183,7 @@ def test_run_no_usage_is_infra_error(tmp_path):
 
 def test_run_model_error_is_infra_error(tmp_path):
     runner = FakeRunner(fixture("hermes_model_error.jsonl"))
-    driver = HermesDriver("http://ollama:11434", tmp_root=tmp_path, runner=runner)
+    driver = HermesDriver("http://llama:8081/v1", tmp_root=tmp_path, runner=runner)
     run = driver.run("hi", "no-such-model:1b", "http://mcp", "secret-token", 60)
     assert run.infra_error
     assert run.usage is None
@@ -206,7 +220,7 @@ def test_codex_and_hermes_keep_token_off_argv(tmp_path):
     codex = FakeRunner(fixture("codex_ok.jsonl"))
     codex_driver(tmp_path, codex).run("hi", "gpt-x", "http://mcp", "secret-token", 60)
     hermes = FakeRunner(fixture("hermes_ok.jsonl"))
-    HermesDriver("http://ollama:11434", tmp_root=tmp_path, runner=hermes).run(
+    HermesDriver("http://llama:8081/v1", tmp_root=tmp_path, runner=hermes).run(
         "hi", "glm", "http://mcp", "secret-token", 60
     )
     for runner in (codex, hermes):
@@ -217,16 +231,60 @@ def test_codex_and_hermes_keep_token_off_argv(tmp_path):
     assert hermes.argv[hermes.argv.index("-t") + 1] == "bench"
 
 
-def test_ollama_models_parses_tags(monkeypatch):
+def test_openai_models_parses_ids(monkeypatch):
     def fake_get(url, **kwargs):
-        assert url == "http://ollama:11434/api/tags"
-        request = httpx.Request("GET", url)
+        assert url == "http://llama:8081/v1/models"
         return httpx.Response(
-            200, json={"models": [{"name": "gpt-oss:120b"}]}, request=request
+            200, json={"data": [{"id": "qwen4-35b"}]}, request=httpx.Request("GET", url)
         )
 
     monkeypatch.setattr(httpx, "get", fake_get)
-    assert ollama_models("http://ollama:11434") == ["gpt-oss:120b"]
+    assert openai_models("http://llama:8081/v1/") == ["qwen4-35b"]
+
+
+@pytest.fixture
+def fake_runner():
+    """A FakeRunner that returns a successful Hermes run."""
+    return FakeRunner(fixture("hermes_ok.jsonl"))
+
+
+@pytest.fixture
+def fixture_text():
+    """Reader for captured client fixtures."""
+    return fixture
+
+
+def test_parse_hermes_records_tool_calls(fixture_text):
+    parsed = parse_hermes(fixture_text("hermes_max_turns.jsonl"), None)
+    assert parsed.tool_calls[0]["name"] == "tool_search"
+    assert "todo add task" in parsed.tool_calls[0]["input"]
+
+
+def test_hermes_skills_arm_preloads_each_skill(tmp_path, fake_runner):
+    skills = tmp_path / "skills"
+    (skills / "srx-nat").mkdir(parents=True)
+    (skills / "srx-nat" / "SKILL.md").write_text("---\nname: srx-nat\n---\n")
+    driver = HermesDriver("http://x/v1", skills_dir=skills, skills=["srx-nat"],
+                          tmp_root=tmp_path, runner=fake_runner)  # fmt: skip
+    driver.run("p", "m", "http://mcp", "tok", 5)
+    argv = fake_runner.calls[0].argv
+    assert argv[argv.index("-s") + 1] == "srx-nat"
+    assert fake_runner.calls[0].home_had("skills/srx-nat/SKILL.md")
+
+
+def test_hermes_no_skills_arm_passes_no_s_flag(tmp_path, fake_runner):
+    HermesDriver("http://x/v1", tmp_root=tmp_path, runner=fake_runner).run(
+        "p", "m", "http://mcp", "tok", 5
+    )
+    assert "-s" not in fake_runner.calls[0].argv
+
+
+def test_run_carries_tool_calls(tmp_path):
+    runner = FakeRunner(fixture("hermes_max_turns.jsonl"), returncode=1)
+    run = HermesDriver("http://x/v1", tmp_root=tmp_path, runner=runner).run(
+        "p", "m", "http://mcp", "tok", 5
+    )
+    assert run.tool_calls[0]["name"] == "tool_search"
 
 
 def test_codex_refuses_model_missing_from_catalog(tmp_path):
@@ -367,7 +425,7 @@ def live_group_members(group: int) -> list[int]:
 def test_hermes_turn_cap_is_model_failure_not_infra(tmp_path):
     """Captured live: glm-4.7-flash with --max-turns 1 (exit 1, no error)."""
     runner = FakeRunner(fixture("hermes_max_turns.jsonl"), returncode=1)
-    driver = HermesDriver("http://ollama:11434", tmp_root=tmp_path, runner=runner)
+    driver = HermesDriver("http://llama:8081/v1", tmp_root=tmp_path, runner=runner)
     run = driver.run("hi", "glm-4.7-flash:latest", "http://mcp", "t", 60)
     assert run.infra_error is None
     assert run.model_failure and "turn cap" in run.model_failure
@@ -434,17 +492,16 @@ def test_hermes_warm_up(monkeypatch):
     sent = {}
 
     def fake_post(url, json, timeout):
-        sent.update(url=url, body=json)
+        sent.update(url=url, body=json, timeout=timeout)
         if json["model"] == "missing":
             raise httpx.ConnectError("refused")
         return httpx.Response(200, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(httpx, "post", fake_post)
-    driver = HermesDriver("http://o:11434/")
+    driver = HermesDriver("http://o:8081/v1/")
     assert driver.warm_up("glm") is None
-    assert sent["url"] == "http://o:11434/api/generate"
-    assert sent["body"]["options"] == {"num_predict": 1}
-    assert sent["body"]["prompt"] == "ok" and sent["body"]["keep_alive"]
+    assert sent["url"] == "http://o:8081/v1/chat/completions"
+    assert sent["body"]["max_tokens"] == 1 and sent["timeout"] == 1800
     assert "warm-up of missing failed" in driver.warm_up("missing")
 
 
