@@ -66,7 +66,7 @@ def test_open_prs_dry_run_runs_no_gh_or_git_push(tmp_path):
     assert "q/f/v" in (bench / "LEADERBOARD.md").read_text()
     assert (bench / "manifests" / "m.json").exists()
     published_ledger = json.loads((bench / "ledger.json").read_text())
-    assert [e["key"] for e in published_ledger] == ["a/x/ung", "q/f/v"]
+    assert [e["key"] for e in published_ledger] == ["q/f/v"]  # not_graded omitted
     assert all("downloaded_paths" not in entry for entry in published_ledger)
     published = json.loads(
         (repos["mechubsite"] / "benchmarks" / "leaderboard.json").read_text()
@@ -178,3 +178,13 @@ def test_note_file_uses_its_own_row_date(tmp_path):
     notes_dir = repos["mechubbench"] / "results" / "drops" / "notes"
     assert (notes_dir / "2026-11-01-o-l-d.md").exists()
     assert (notes_dir / "2026-12-20-q-f-v.md").exists()
+
+
+def test_published_ledger_has_only_published_rows_and_is_scrubbed(tmp_path):
+    rows, notes, repos = setup(tmp_path)
+    rows[0].launch_flags = f"--api-key {TOKEN}"
+    pending = make_row("a/x/pend", "pending", None, None)
+    open_prs(rows + [pending], notes, repos, dry_run=True, secrets=[TOKEN])
+    text = (repos["mechubbench"] / "results" / "drops" / "ledger.json").read_text()
+    assert TOKEN not in text and "[REDACTED]" in text
+    assert [entry["key"] for entry in json.loads(text)] == ["q/f/v"]

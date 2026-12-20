@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict
 from pathlib import Path
 
-from mechubbench.drops.ledger import Row
+from mechubbench.drops.ledger import PUBLISHED, Row
 from mechubbench.drops.notes import leaderboard_json, render_leaderboard
 from mechubbench.matrix import _scrub
 
@@ -52,8 +52,12 @@ def _pr_body(rows: list[Row], skipped: Iterable[tuple[str, str]],
     return _scrub(body, secrets)
 
 
-def _write_bench(repo: Path, rows: list[Row], notes: dict[str, str]) -> list[str]:
-    """Write notes, leaderboard, ledger, manifests; return repo-relative paths."""
+def _write_bench(repo: Path, rows: list[Row], notes: dict[str, str],
+                 secrets: list[str]) -> list[str]:  # fmt: skip
+    """Write notes, leaderboard, ledger, manifests; return repo-relative paths.
+
+    The ledger copy holds only published rows and is scrubbed of ``secrets``.
+    """
     drops = repo / "results" / "drops"
     (drops / "notes").mkdir(parents=True, exist_ok=True)
     (drops / "manifests").mkdir(parents=True, exist_ok=True)
@@ -69,12 +73,14 @@ def _write_bench(repo: Path, rows: list[Row], notes: dict[str, str]) -> list[str
     entries = [
         {k: v for k, v in asdict(row).items() if k != "downloaded_paths"}
         for row in sorted(rows, key=lambda row: (row.date, row.key))
+        if row.status in PUBLISHED
     ]
-    (drops / "ledger.json").write_text(
-        json.dumps(entries, indent=2, sort_keys=True) + "\n"
-    )
+    text = json.dumps(entries, indent=2, sort_keys=True) + "\n"
+    (drops / "ledger.json").write_text(_scrub(text, secrets))
     written.append("ledger.json")
     for row in rows:
+        if row.status not in PUBLISHED:  # not graded: nothing public, raw runs too
+            continue
         for manifest in row.manifests:
             name = f"manifests/{Path(manifest).name}"
             shutil.copy(manifest, drops / name)
@@ -138,7 +144,7 @@ def open_prs(rows: list[Row], notes: dict[str, str], repo_paths: dict[str, Path]
         return []
     date = max(row.date for row in rows)
     bench, site = Path(repo_paths["mechubbench"]), Path(repo_paths["mechubsite"])
-    bench_paths = _write_bench(bench, rows, notes)
+    bench_paths = _write_bench(bench, rows, notes, secrets)
     (site / "benchmarks").mkdir(parents=True, exist_ok=True)
     (site / "benchmarks" / "leaderboard.json").write_text(
         json.dumps(leaderboard_json(rows), indent=2, sort_keys=True) + "\n"

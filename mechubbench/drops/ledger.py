@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 Status = Literal["reference", "kept", "dropped", "not_graded", "pending"]
+PUBLISHED = ("reference", "kept", "dropped")  # statuses that appear in public files
 
 
 @dataclass

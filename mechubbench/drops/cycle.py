@@ -26,7 +26,13 @@ import yaml
 
 from mechubbench.drops.fit import Pick, main_gguf, quant_of
 from mechubbench.drops.gate import decide
-from mechubbench.drops.ledger import Row, load_ledger, row_key, save_ledger
+from mechubbench.drops.ledger import (
+    PUBLISHED,
+    Row,
+    load_ledger,
+    row_key,
+    save_ledger,
+)
 from mechubbench.drops.notes import render_note
 from mechubbench.drops.swap import add_entry, remove_entry, swap_id
 from mechubbench.drops.watch import Candidate
@@ -38,7 +44,6 @@ ARMS = {"hermes": "mcp", "hermes+skills": "skills"}  # client -> manifest suffix
 SKILLS_ARM = "hermes+skills"
 BINARIES = ("${lcpp}", "${lcpp-new}")  # packaged llama.cpp first, then the newer build
 WATCH_DAYS = 60
-PUBLISHED = ("reference", "kept", "dropped")
 
 
 @dataclass
