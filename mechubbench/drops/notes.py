@@ -94,10 +94,14 @@ def _failure_item(cell: dict, secrets: list[str]) -> str | None:
     """
     if cell.get("verdict") in (None, "pass", "infra_error"):
         return None
-    counted = [a for a in cell.get("attempts", []) if a.get("outcome") != "infra_error"]
+    counted = [
+        (attempt.get("n", position), attempt)
+        for position, attempt in enumerate(cell.get("attempts", []), start=1)
+        if attempt.get("outcome") != "infra_error"
+    ]
     if not counted:
         return None
-    attempt = counted[-1]
+    number, attempt = counted[-1]
     arm = dict((c, label) for c, label, _ in ARMS).get(cell["client"], cell["client"])
     names = [
         _scrub(str(call["name"]), secrets) for call in attempt.get("tool_calls") or []
@@ -106,7 +110,7 @@ def _failure_item(cell: dict, secrets: list[str]) -> str | None:
     device = _scrub(str(cell.get("device") or "n/a"), secrets)
     test = _scrub(str(cell["test"]), secrets)
     lines = [
-        f"- **{test}** on {device} ({arm}, {cell['verdict']})",
+        f"- **{test}** on {device} ({arm}, {cell['verdict']}, attempt {number})",
         f"  - judge reason: {reason}",
         f"  - last tool calls: {', '.join(names) if names else 'none'}",
     ]

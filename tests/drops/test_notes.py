@@ -203,3 +203,8 @@ def test_note_pins_gguf_files_sha256_and_launch_flags(manifests, reference):
 def test_note_without_launch_flags_says_not_recorded(manifests, reference):
     note = render_note(make_row(), manifests, reference, secrets=[])
     assert "- llama-swap launch flags: not recorded" in note
+
+
+def test_failure_item_cites_the_attempt_number(row, manifests, reference):
+    note = render_note(row, manifests, reference, secrets=[])
+    assert "- **nat-miss** on srx-1 (MCP-only, full_failure, attempt 2)" in note
