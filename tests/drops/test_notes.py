@@ -131,10 +131,10 @@ def test_no_manifests_says_no_graded_cells(row, reference):
 
 
 def test_secret_spanning_truncation_boundary_never_leaks_a_prefix(row, reference):
-    final = "y" * 295 + TOKEN + "tail"
+    final = "y" * 288 + TOKEN + "tail"
     cells = [make_cell("hermes", "full_failure", final=final)]
     note = render_note(row, [{"results": cells}], reference, secrets=[TOKEN])
-    assert all(TOKEN[:n] not in note for n in range(8, len(TOKEN) + 1))
+    assert all(TOKEN[:n] not in note for n in range(6, len(TOKEN) + 1))
 
 
 def test_failure_items_quote_reason_verbatim(row, manifests, reference):
