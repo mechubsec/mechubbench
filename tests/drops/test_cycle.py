@@ -1,0 +1,421 @@
+"""Orchestrator: every external effect is an injected fake."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from mechubbench.drops import cycle
+from mechubbench.drops.cycle import REF_KEY, CycleDeps, reference_setup, run_cycle
+from mechubbench.drops.fit import Pick
+from mechubbench.drops.ledger import Row, load_ledger, save_ledger
+from mechubbench.drops.watch import Candidate
+
+TOTAL = 14
+CAND = Candidate("google", "gemma5", "31B", "google/gemma5-31B",
+                 "unsloth/gemma5-31B-GGUF", "2026-12-18T00:00:00Z")  # fmt: skip
+CAND_KEY = "google/gemma5/31b"
+CAND_ID = "drop-gemma5-31b"
+
+
+def clock_at(hhmm: str) -> datetime:
+    hour, minute = map(int, hhmm.split(":"))
+    return datetime(2026, 12, 21, hour, minute)
+
+
+class Clock:
+    def __init__(self, start: datetime):
+        self.now = start
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+class Fakes:
+    """Builds CycleDeps whose every effect is recorded in ``events``."""
+
+    def __init__(self, tmp_path: Path, clock: Clock):
+        self.tmp = tmp_path
+        self.clock = clock
+        self.events: list[tuple] = []
+        self.problems: list[str] = []
+        self.candidates = [CAND]
+        self.passes: dict[tuple[str, str], list[int]] = {}
+        self.infra: dict[tuple[str, str], int] = {}
+        self.warm_errors: dict[str, list[str | None]] = {}
+        self.cell_minutes = 0
+        self.server = "3.2.2"
+        self.ref_gguf = tmp_path / "hf" / "Qwen4-35B-A3B-UD-Q8_K_XL.gguf"
+        self.ref_gguf.parent.mkdir(parents=True)
+        self.ref_gguf.write_text("reference weights")
+        self.swap = tmp_path / "config.yaml"
+        self.swap.write_text(
+            "macros:\n"
+            '  lcpp: "/usr/bin/llama-server --port ${PORT}"\n'
+            '  lcpp-new: "/opt/new/llama-server --port ${PORT}"\n'
+            "models:\n"
+            '  "qwen4-35b":\n'
+            f"    cmd: ${{lcpp-new}} -c 262144 -m {self.ref_gguf}\n"
+        )
+        self.root = tmp_path / "inferssd"
+        self.deps = CycleDeps(
+            wait_until_idle=lambda deadline: self._event("idle", deadline) or True,
+            power_up=lambda: self._event("power_up") or {611: "stopped"},
+            restore_power=lambda prior: self._event("restore", prior),
+            wait_for_mcp=lambda: self._event("wait_for_mcp"),
+            lab_healthy=lambda: self._event("healthy") or list(self.problems),
+            server_version=lambda: self.server,
+            corpus_sha=lambda: "corpus1",
+            skills_rev=lambda: "skills1",
+            find_candidates=self._find,
+            pick=lambda c: Pick("Q8_0", [f"{c.family}-Q8_0.gguf"], 10),
+            download=self._download,
+            apply_config=self._apply,
+            warm_up=self._warm_up,
+            llama_build=lambda binary: f"build-of-{binary}",
+            sha256=lambda path: f"sha-{Path(path).name}",
+            run_matrix=self._run_matrix,
+            speed_probe=lambda model: {"gen_tps": 40.0, "prompt_tps": 400.0},
+            open_prs=self._open_prs,
+            secrets=["agent-tok", "op-tok"],
+            swap_config=self.swap,
+            ledger_path=tmp_path / "state" / "ledger.json",
+            runs_dir=tmp_path / "runs",
+            download_root=self.root,
+        )
+
+    def _event(self, *event):
+        self.events.append(event)
+
+    def names(self) -> list[str]:
+        return [event[0] for event in self.events]
+
+    def _find(self, since, known_keys, fits):
+        self._event("find", since)
+        fresh = [c for c in self.candidates
+                 if f"{c.lab}/{c.family}/{c.variant}".lower() not in known_keys]
+        return [c for c in fresh if fits(c)]
+
+    def _download(self, c, pick):
+        self._event("download", c.gguf_repo)
+        paths = []
+        for name in pick.files:
+            path = self.root / "drops" / c.gguf_repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("weights")
+            Path(f"{path}.sha256").write_text("x  name\n")
+            paths.append(path)
+        return paths
+
+    def _apply(self, path, text, model_id, expect_present=True):
+        self._event("apply", model_id, expect_present)
+        Path(path).write_text(text)
+        return None
+
+    def _warm_up(self, model_id):
+        self._event("warm_up", model_id)
+        queue = self.warm_errors.get(model_id) or [None]
+        return queue.pop(0) if len(queue) > 1 else queue[0]
+
+    def _run_matrix(self, model, client, path, *, resume, should_continue):
+        self._event("matrix", model, client, Path(path).name, resume)
+        script = self.passes.get((model, client), [TOTAL])
+        passes = script.pop(0) if len(script) > 1 else script[0]
+        infra = self.infra.get((model, client), 0)
+        manifest = (
+            json.loads(Path(path).read_text())
+            if resume
+            else {"server_version": self.server, "corpus_git_sha": "corpus1",
+                  "finished": None, "results": []}
+        )  # fmt: skip
+        for index in range(len(manifest["results"]), TOTAL):
+            if not should_continue():
+                break
+            self.clock.now += timedelta(minutes=self.cell_minutes)
+            verdict = (
+                "infra_error" if index < infra
+                else "pass" if index < passes
+                else "full_failure"
+            )  # fmt: skip
+            outcome = {"pass": "pass", "full_failure": "fail"}.get(verdict, verdict)
+            manifest["results"].append({
+                "client": client, "model": model, "test": f"t{index}",
+                "device": "bench-srx440", "verdict": verdict,
+                "attempts": [{"outcome": outcome, "reason": "judged",
+                              "tool_calls": [], "final_message": "answer"}],
+            })  # fmt: skip
+        else:
+            manifest["finished"] = "done"
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(json.dumps(manifest))
+        return manifest
+
+    def _open_prs(self, rows, notes, skipped):
+        self._event("open_prs", [r.key for r in rows], sorted(notes), skipped)
+        return ["https://github.com/x/pr/1"]
+
+
+@pytest.fixture
+def clock():
+    return Clock(clock_at("05:00"))
+
+
+@pytest.fixture
+def fakes(tmp_path, clock):
+    return Fakes(tmp_path, clock)
+
+
+@pytest.fixture
+def deps(fakes):
+    return fakes.deps
+
+
+def _ledger(fakes) -> dict[str, Row]:
+    return {row.key: row for row in load_ledger(fakes.deps.ledger_path)}
+
+
+def _seed_reference(fakes, server="3.2.2", skills="skills1", pass_skills=12):
+    manifest = fakes.deps.runs_dir / "2026-12-01T0500-qwen-qwen4-35b-a3b-mcp.json"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(json.dumps({"corpus_git_sha": "corpus1", "results": []}))
+    row = Row(
+        key=REF_KEY, date="2026-12-01", lab="Qwen", family="Qwen4",
+        variant="35B-A3B", gguf_repo="unknown", gguf_files=["q.gguf"],
+        sha256=["s"], quant="UD-Q8_K_XL", llama_build="12977",
+        server_version=server, skills_rev=skills, pass_mcp=11,
+        pass_skills=pass_skills, total=TOTAL, speed={"gen_tps": 50.0},
+        status="reference", manifests=[str(manifest), str(manifest)],
+        downloaded_paths=[], note=None,
+    )  # fmt: skip
+    save_ledger(fakes.deps.ledger_path, [row])
+    return row
+
+
+def test_unhealthy_lab_grades_nothing_and_restores_power(fakes, clock):
+    fakes.problems = ["golden drift: bench-srx440"]
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert report.graded == [] and report.prs == []
+    assert any("golden drift" in problem for problem in report.problems)
+    assert fakes.names() == ["idle", "power_up", "wait_for_mcp", "healthy", "restore"]
+    assert fakes.events[-1] == ("restore", {611: "stopped"})
+    assert load_ledger(fakes.deps.ledger_path) == []
+
+
+def test_mcp_never_answers_restores_power(fakes, clock):
+    def never():
+        raise TimeoutError("MCP endpoint not answering")
+
+    fakes.deps.wait_for_mcp = never
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert "restore" in fakes.names() and "matrix" not in fakes.names()
+    assert any("not answering" in problem for problem in report.problems)
+
+
+def test_interrupt_still_restores_power(fakes, clock):
+    def interrupted():
+        raise SystemExit(143)
+
+    fakes.deps.lab_healthy = interrupted
+    with pytest.raises(SystemExit):
+        run_cycle(clock, fakes.deps, dry_run=False)
+    assert fakes.names()[-1] == "restore"
+
+
+def test_refuses_in_quiet_window_and_after_cutoff(fakes):
+    for hhmm in ("00:45", "02:00"):
+        report = run_cycle(Clock(clock_at(hhmm)), fakes.deps, dry_run=False)
+        assert report.problems and fakes.events == []
+
+
+def test_pause_at_0030_leaves_resumable_manifest(fakes, clock):
+    _seed_reference(fakes)
+    clock.now = clock_at("00:00")
+    fakes.cell_minutes = 5  # cell 7 would start at 00:30
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert report.paused and report.graded == []
+    assert "open_prs" not in fakes.names()
+    assert fakes.names()[-1] == "restore"
+    row = _ledger(fakes)[CAND_KEY]
+    assert row.status == "pending" and row.downloaded_paths
+    manifest_name = f"2026-12-21-{CAND_KEY.replace('/', '-')}-mcp.json"
+    paused = json.loads((fakes.deps.runs_dir / manifest_name).read_text())
+    assert paused["finished"] is None and len(paused["results"]) == 6
+
+    fakes.events.clear()
+    fakes.cell_minutes = 0
+    clock.now = clock_at("05:00")
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    matrix_calls = [e for e in fakes.events if e[0] == "matrix"]
+    assert matrix_calls[0] == ("matrix", CAND_ID, "hermes", manifest_name, True)
+    assert "download" not in fakes.names()
+    assert report.graded == [CAND_KEY] and not report.paused
+    assert _ledger(fakes)[CAND_KEY].status == "kept"
+
+
+def test_reference_rerun_when_server_version_changes(fakes, clock):
+    _seed_reference(fakes, server="2.8.1")
+    fakes.candidates = []
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    matrix_calls = [e[1:3] for e in fakes.events if e[0] == "matrix"]
+    assert matrix_calls == [("qwen4-35b", "hermes"), ("qwen4-35b", "hermes+skills")]
+    ref = _ledger(fakes)[REF_KEY]
+    assert ref.server_version == "3.2.2" and ref.status == "reference"
+    assert ref.llama_build == "build-of-/opt/new/llama-server"
+    assert ref.downloaded_paths == []
+    assert ref.sha256 == ["sha-Qwen4-35B-A3B-UD-Q8_K_XL.gguf"]
+    assert report.graded == [REF_KEY]
+    assert fakes.events[-1][0] == "open_prs" and REF_KEY in fakes.events[-1][2]
+
+
+def test_current_reference_is_not_rerun(fakes, clock):
+    _seed_reference(fakes)
+    run_cycle(clock, fakes.deps, dry_run=False)
+    assert all(e[1] != "qwen4-35b" for e in fakes.events if e[0] == "matrix")
+
+
+def test_dropped_model_weights_deleted_reference_never(fakes, clock):
+    _seed_reference(fakes, pass_skills=12)
+    fakes.passes[(CAND_ID, "hermes+skills")] = [5]
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    row = _ledger(fakes)[CAND_KEY]
+    assert row.status == "dropped" and report.graded == [CAND_KEY]
+    weights = fakes.root / "drops" / CAND.gguf_repo / "gemma5-Q8_0.gguf"
+    assert not weights.exists() and not Path(f"{weights}.sha256").exists()
+    assert fakes.ref_gguf.exists()
+    assert CAND_ID not in fakes.swap.read_text()
+    assert "qwen4-35b" in fakes.swap.read_text()
+    assert ("apply", CAND_ID, False) in fakes.events
+    assert row.pass_skills == 5 and row.total == TOTAL
+
+
+def test_drop_refuses_paths_outside_download_root(fakes, clock):
+    _seed_reference(fakes)
+    outside = fakes.tmp / "elsewhere.gguf"
+    outside.write_text("not ours")
+    fakes.passes[(CAND_ID, "hermes+skills")] = [2]
+
+    def download(c, pick):
+        return [outside]
+
+    fakes.deps.download = download
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert outside.exists()
+    assert any("outside" in problem for problem in report.problems)
+
+
+def test_not_graded_on_warm_up_failure_keeps_weights(fakes, clock):
+    _seed_reference(fakes)
+    fakes.warm_errors[CAND_ID] = ["unknown tokenizer", "still broken"]
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert CAND_KEY in report.not_graded and "setup" in report.not_graded[CAND_KEY]
+    row = _ledger(fakes)[CAND_KEY]
+    assert row.status == "not_graded" and row.pass_skills is None
+    assert (fakes.root / "drops" / CAND.gguf_repo / "gemma5-Q8_0.gguf").exists()
+    assert [e for e in fakes.events if e[0] == "warm_up"] == [("warm_up", CAND_ID)] * 2
+    assert "matrix" not in fakes.names()
+    assert CAND_ID not in fakes.swap.read_text()
+
+
+def test_warm_up_falls_back_to_newer_build(fakes, clock):
+    _seed_reference(fakes)
+    fakes.warm_errors[CAND_ID] = ["unknown tokenizer", None]
+    run_cycle(clock, fakes.deps, dry_run=False)
+    row = _ledger(fakes)[CAND_KEY]
+    assert row.llama_build == "build-of-/opt/new/llama-server"
+    assert "${lcpp-new}" in fakes.swap.read_text()
+
+
+def test_infra_cells_are_not_graded_not_failed(fakes, clock):
+    _seed_reference(fakes)
+    fakes.infra[(CAND_ID, "hermes+skills")] = 3
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert CAND_KEY in report.not_graded and report.graded == []
+    assert (fakes.root / "drops" / CAND.gguf_repo / "gemma5-Q8_0.gguf").exists()
+
+
+def test_close_score_triggers_rerun_of_both(fakes, clock):
+    _seed_reference(fakes, pass_skills=12)
+    fakes.passes[(CAND_ID, "hermes+skills")] = [11, 12]
+    fakes.passes[("qwen4-35b", "hermes+skills")] = [12]
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    reruns = [e[1:4] for e in fakes.events if e[0] == "matrix" and "rerun" in e[3]]
+    assert [(model, client) for model, client, _ in reruns] == [
+        (CAND_ID, "hermes+skills"), ("qwen4-35b", "hermes+skills"),
+    ]  # fmt: skip
+    rows = _ledger(fakes)
+    assert rows[CAND_KEY].status == "kept" and rows[CAND_KEY].pass_skills == 12
+    assert any("rerun" in path for path in rows[CAND_KEY].manifests)
+    assert any("rerun" in path for path in rows[REF_KEY].manifests)
+    assert report.graded == [CAND_KEY]
+    assert sorted(fakes.events[-1][2]) == sorted([CAND_KEY, REF_KEY])
+
+
+def test_dry_run_downloads_nothing_and_opens_no_pr(fakes, clock):
+    report = run_cycle(clock, fakes.deps, dry_run=True)
+    assert fakes.names() == ["find"]
+    assert CAND_KEY in report.skipped and "dry run" in report.skipped[CAND_KEY]
+    assert report.prs == []
+    assert not fakes.deps.ledger_path.exists()
+
+
+def test_max_models_queues_the_rest(fakes, clock):
+    _seed_reference(fakes)
+    other = Candidate("Qwen", "Qwen5", "72B", "Qwen/Qwen5-72B",
+                      "unsloth/Qwen5-72B-GGUF", "2026-12-19T00:00:00Z")  # fmt: skip
+    fakes.candidates = [other, CAND]
+    report = run_cycle(clock, fakes.deps, dry_run=False, max_models=1)
+    assert report.graded == ["qwen/qwen5/72b"]
+    assert "queued" in report.skipped[CAND_KEY]
+
+
+def test_reference_setup_parses_macro_binary_and_shards(tmp_path):
+    shard = tmp_path / "m" / "Big-UD-Q8_K_XL-00001-of-00002.gguf"
+    text = (
+        "macros:\n  lcpp-new: /opt/new/llama-server --port ${PORT}\n"
+        'models:\n  "qwen4-35b":\n    cmd: |\n'
+        f"      ${{lcpp-new}} -c 8192\n      -m {shard}\n"
+    )
+    paths, binary = reference_setup(text)
+    assert binary == "/opt/new/llama-server"
+    assert [p.name for p in paths] == [
+        "Big-UD-Q8_K_XL-00001-of-00002.gguf", "Big-UD-Q8_K_XL-00002-of-00002.gguf",
+    ]  # fmt: skip
+
+
+def test_cli_parses_drops_run():
+    from mechubbench import cli
+
+    args = cli.build_parser().parse_args(
+        ["drops", "run", "--dry-run", "--max-models", "1"]
+    )
+    assert args.dry_run and args.max_models == 1 and not args.reference_only
+    assert args.func is cli.cmd_drops_run
+    assert cycle.WATCH_DAYS == 60
+
+
+def test_partial_manifest_from_older_server_starts_over(fakes, clock):
+    _seed_reference(fakes)
+    clock.now = clock_at("00:00")
+    fakes.cell_minutes = 5
+    run_cycle(clock, fakes.deps, dry_run=False)
+    fakes.server = "3.3.0"  # bench server upgraded between pause and resume
+    fakes.events.clear()
+    fakes.cell_minutes = 0
+    clock.now = clock_at("05:00")
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    candidate_runs = [e for e in fakes.events if e[0] == "matrix" and e[1] == CAND_ID]
+    assert candidate_runs[0][4] is False  # fresh run, not a refused resume
+    assert report.graded == [REF_KEY, CAND_KEY]
+
+
+def test_unexpected_error_still_restores_and_reports(fakes, clock):
+    def broken():
+        raise RuntimeError("srxmcp_status failed")
+
+    fakes.deps.server_version = broken
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert fakes.names()[-1] == "restore"
+    assert any("srxmcp_status" in problem for problem in report.problems)

@@ -7,7 +7,10 @@ import json
 import logging
 import os
 import signal
+import subprocess
 import sys
+from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 
 import jsonschema
@@ -17,6 +20,8 @@ from .clients.base import load_clients
 from .clients.claude_code import ClaudeCodeDriver
 from .clients.codex import CodexDriver
 from .clients.hermes import HermesDriver, openai_models
+from .drops import cycle, fit, lab, publish, swap, watch, window
+from .speed import speed_probe
 
 logger = logging.getLogger(__name__)
 
@@ -598,6 +603,161 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _hf_tree(http, repo: str) -> list[tuple[str, int]]:
+    """(path, size) of every file in a Hugging Face repo's main branch."""
+    response = http.get(
+        f"{watch.HF_BASE}/api/models/{repo}/tree/main", params={"recursive": 1}
+    )
+    response.raise_for_status()
+    return [
+        (entry["path"], (entry.get("lfs") or {}).get("size") or entry.get("size", 0))
+        for entry in response.json()
+        if entry.get("type") == "file"
+    ]
+
+
+def _skills_rev(skills_dir: Path) -> str:
+    """HEAD of the fwskillsshare checkout holding ``skills_dir``, or ``unknown``."""
+    try:
+        return subprocess.run(
+            ["git", "-C", str(skills_dir.parent), "rev-parse", "HEAD"],
+            capture_output=True, text=True, check=True, timeout=30,
+        ).stdout.strip()  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _file_sha256(path: Path) -> str:
+    """SHA-256 from the download sidecar when present, else hashed now."""
+    sidecar = Path(f"{path}.sha256")
+    if sidecar.exists():
+        return sidecar.read_text().split()[0]
+    return swap._sha256(Path(path))
+
+
+def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
+    """Wire the real lab, llama-swap, Hugging Face, matrix and git effects.
+
+    The operator MCP client is created lazily: the bench lab is usually off
+    until ``power_up`` starts it.
+
+    Raises:
+        ValueError: A token is missing or unreadable.
+        OSError, KeyError: A config file is missing or malformed.
+    """
+    import httpx
+
+    agent_token = _read_token(args.mcp_token_file, "BENCH_TOKEN")
+    operator_token = _read_token(args.setup_token_file, "BENCH_SETUP_TOKEN")
+    if not agent_token or not operator_token:
+        raise ValueError("need the agent and operator bench token files")
+    config = load_clients(Path(args.clients_config))
+    skills = config["hermes"]["skills"]
+    skills_dir = Path(args.skills_dir).expanduser()
+    devices = inventory.load_inventory(Path(args.inventory))
+    hosts = inventory.load_hosts(Path(args.inventory))
+    golden = json.loads(Path(args.golden).read_text())
+    scenarios = core.load_scenarios(Path(args.scenarios))
+    http = httpx.Client(timeout=60, follow_redirects=True)
+    cache: dict = {}
+
+    def operator():
+        if "mcp" not in cache:
+            cache["mcp"] = runner.MCPClient(args.mcp_endpoint, operator_token)
+        return cache["mcp"]
+
+    def server_version() -> str:
+        if "version" not in cache:
+            status = operator().call_tool("srxmcp_status", {})
+            cache["version"] = status.get("version", "unknown")
+        return cache["version"]
+
+    def lab_healthy() -> list[str]:
+        try:
+            return lab.lab_healthy(operator(), devices, golden)
+        except Exception as exc:  # noqa: BLE001 - any failure is a lab problem
+            return [f"MCP client failed: {exc}"]
+
+    def pick(candidate) -> fit.Pick | None:
+        # One tree fetch per repo serves both the fit check and the download.
+        if candidate.gguf_repo not in cache:
+            cache[candidate.gguf_repo] = _hf_tree(http, candidate.gguf_repo)
+        return fit.pick_quant(cache[candidate.gguf_repo])
+
+    def run_arm(model, client, path, *, resume, should_continue) -> dict:
+        driver = (
+            HermesDriver(args.base_url) if client == "hermes"
+            else HermesDriver(args.base_url, skills_dir=skills_dir, skills=skills)
+        )  # fmt: skip
+        return matrix.run_matrix(
+            scenarios, [(client, model, driver)], devices, args.mcp_endpoint,
+            agent_token, operator(), Path(path), server_version(), golden,
+            hosts=hosts, timeouts=_client_timeouts(config, ["hermes"]),
+            resume=resume, should_continue=should_continue,
+        )  # fmt: skip
+
+    repos = {
+        "mechubbench": Path(__file__).resolve().parent.parent,
+        "mechubsite": Path(args.site_repo).expanduser(),
+    }
+    secrets = [agent_token, operator_token]
+    return cycle.CycleDeps(
+        wait_until_idle=lambda deadline: window.wait_until_idle(deadline),
+        power_up=lab.power_up,
+        restore_power=lab.restore_power,
+        wait_for_mcp=lambda: lab.wait_for_mcp(
+            lambda: operator().call_tool("get_router_list", {})
+        ),
+        lab_healthy=lab_healthy,
+        server_version=server_version,
+        corpus_sha=matrix._git_sha,
+        skills_rev=lambda: _skills_rev(skills_dir),
+        find_candidates=lambda since, known, fits: watch.find_candidates(
+            since, known, http, fits=fits
+        ),
+        pick=pick,
+        download=lambda c, chosen: swap.download(c, chosen, Path(args.download_root)),
+        apply_config=lambda path, text, model_id, present: swap.apply_config(
+            path, text, model_id, expect_present=present
+        ),
+        warm_up=lambda model: HermesDriver(args.base_url).warm_up(model),
+        llama_build=swap.llama_build,
+        sha256=_file_sha256,
+        run_matrix=run_arm,
+        speed_probe=lambda model: speed_probe(args.base_url.removesuffix("/v1"), model),
+        open_prs=lambda rows, notes, skipped: publish.open_prs(
+            rows, notes, repos, False, secrets=secrets, skipped=skipped
+        ),
+        secrets=secrets,
+        swap_config=Path(args.swap_config).expanduser(),
+        ledger_path=Path(args.ledger),
+        runs_dir=Path(args.runs_dir),
+        download_root=Path(args.download_root),
+    )
+
+
+def cmd_drops_run(args: argparse.Namespace) -> int:
+    """Run one unattended model-drop cycle.
+
+    Returns:
+        0 when the cycle had no lab or infrastructure problems, else 1.
+    """
+    _configure_logging()
+    signal.signal(signal.SIGTERM, _exit_on_sigterm)
+    try:
+        deps = _drops_deps(args)
+    except (OSError, ValueError, KeyError) as e:
+        logger.error(f"drops: setup failed: {e}")
+        return 1
+    report = cycle.run_cycle(
+        datetime.now, deps, args.dry_run,
+        max_models=args.max_models, reference_only=args.reference_only,
+    )  # fmt: skip
+    summary = json.dumps(asdict(report), indent=2, sort_keys=True)
+    logger.info("drops report: %s", summary)
+    return 1 if report.problems else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the CLI argument parser.
 
@@ -759,6 +919,41 @@ def build_parser() -> argparse.ArgumentParser:
                                help="Earlier manifest to compare against")
     report_parser.add_argument("--out", required=True, help="HTML output path")
     report_parser.set_defaults(func=cmd_report)
+
+    # drops subcommand
+    drops_parser = subparsers.add_parser(
+        "drops", help="Unattended model-drop benchmarking", allow_abbrev=False
+    )
+    drops_sub = drops_parser.add_subparsers(dest="drops_command", required=True)
+    drops_run = drops_sub.add_parser(
+        "run", help="One cycle: lab up, reference, new models, gate, PRs",
+        allow_abbrev=False,
+    )  # fmt: skip
+    drops_run.add_argument("--dry-run", action="store_true",
+                           help="Only list what would be benchmarked")  # fmt: skip
+    drops_run.add_argument(
+        "--reference-only", action="store_true",
+        help="Refresh the qwen4-35b reference, no candidates")  # fmt: skip
+    drops_run.add_argument(
+        "--max-models", type=int, default=2,
+        help="New or resumed models per run (default 2)")  # fmt: skip
+    drops_run.add_argument("--swap-config", default="~/.config/llama-swap/config.yaml")
+    drops_run.add_argument("--base-url", default="http://127.0.0.1:8081/v1")
+    drops_run.add_argument("--mcp-endpoint", default="http://192.168.1.231:30030/mcp")
+    drops_run.add_argument("--mcp-token-file", default=".env.bench-token")
+    drops_run.add_argument("--setup-token-file", default=".env.bench-setup-token")
+    drops_run.add_argument("--skills-dir", default="~/fwskillsshare/skills")
+    drops_run.add_argument("--site-repo", default="~/mechubsite")
+    # Not results/drops/ledger.json: open_prs overwrites that with a copy
+    # stripped of downloaded_paths, which deletion depends on.
+    drops_run.add_argument("--ledger", default="results/drops/private/ledger.json")
+    drops_run.add_argument("--runs-dir", default="results/drops/runs")
+    drops_run.add_argument("--download-root", default="/mnt/inferssd/models")
+    drops_run.add_argument("--inventory", default="bench/devices.yaml")
+    drops_run.add_argument("--golden", default="bench/golden-fingerprints.json")
+    drops_run.add_argument("--scenarios", default="scenarios/bench")
+    drops_run.add_argument("--clients-config", default="bench/clients.yaml")
+    drops_run.set_defaults(func=cmd_drops_run)
 
     # lint subcommand
     lint_parser = subparsers.add_parser("lint", help="Validate scenario files")
