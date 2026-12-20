@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-from mechubbench.drops.fit import Pick, quant_of
+from mechubbench.drops.fit import Pick, main_gguf, quant_of
 from mechubbench.drops.gate import decide
 from mechubbench.drops.ledger import Row, load_ledger, row_key, save_ledger
 from mechubbench.drops.notes import render_note
@@ -519,7 +519,7 @@ class _Cycle:
         for token in BINARIES:
             try:
                 text = add_entry(remove_entry(path.read_text(), model_id), model_id,
-                                 row.downloaded_paths[0], token)  # fmt: skip
+                                 main_gguf(row.downloaded_paths), token)  # fmt: skip
                 error = self.deps.apply_config(path, text, model_id, True)
                 error = error or self.deps.warm_up(model_id)
                 if error is None:

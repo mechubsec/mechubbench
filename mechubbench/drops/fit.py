@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 QUANT_ORDER = [
-    "BF16", "F16", "UD-Q8_K_XL", "Q8_0", "UD-Q6_K_XL", "Q6_K",
+    "BF16", "F16", "UD-Q8_K_XL", "Q8_0", "MXFP4", "UD-Q6_K_XL", "Q6_K",
     "UD-Q5_K_XL", "Q5_K_M", "UD-Q4_K_XL", "Q4_K_M", "IQ4_XS",
 ]  # fmt: skip
 
@@ -19,6 +19,9 @@ _QUANT_TOKEN = re.compile(
     + r")(?![A-Za-z0-9_])",
     re.IGNORECASE,
 )
+
+
+_SHARD_ONE = re.compile(r"-00001-of-\d{5}\.gguf$", re.IGNORECASE)
 
 
 @dataclass
@@ -36,14 +39,44 @@ def quant_of(path: str) -> str | None:
     return match.group(1).upper() if match else None
 
 
+def is_weights(path: str) -> bool:
+    """True for main-model GGUF weights, False for projectors and draft/MTP files.
+
+    unsloth repos ship ``MTP/mtp-*``, ``MTP/dflash-*`` and draft GGUFs whose
+    names carry quant tokens; they must never be picked or loaded as the model.
+    """
+    lowered = path.lower()
+    name = lowered.rsplit("/", 1)[-1]
+    if not name.endswith(".gguf") or "draft" in name:
+        return False
+    if name.startswith(("mmproj", "mtp-", "dflash-")):
+        return False
+    return "mtp" not in lowered.split("/")[:-1]  # nothing under an MTP/ directory
+
+
+def main_gguf(paths: list[str]) -> str:
+    """The file llama-server's ``-m`` loads: the ``-00001-of-`` shard, else the
+    single weights file.
+
+    Raises:
+        ValueError: No weights file, or several unsharded ones.
+    """
+    weights = [path for path in paths if is_weights(path)]
+    first = [path for path in weights if _SHARD_ONE.search(path)]
+    if len(first) == 1:
+        return first[0]
+    if len(weights) == 1 and not first:
+        return weights[0]
+    raise ValueError(f"cannot tell which GGUF is the model: {sorted(weights)}")
+
+
 def pick_quant(
     files: list[tuple[str, int]], budget_bytes: int = DEFAULT_BUDGET_BYTES
 ) -> Pick | None:
     """Return the highest-quality quant whose GGUF files total within budget."""
     by_quant: dict[str, list[tuple[str, int]]] = {}
     for path, size in files:
-        name = path.rsplit("/", 1)[-1].lower()
-        if not name.endswith(".gguf") or name.startswith("mmproj"):
+        if not is_weights(path):
             continue
         quant = quant_of(path)
         if quant:

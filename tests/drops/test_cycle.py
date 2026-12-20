@@ -526,3 +526,24 @@ def test_watch_problems_reach_the_report(fakes, clock):
     fakes.deps.find_candidates = find
     report = run_cycle(clock, fakes.deps, dry_run=False)
     assert "release watch: skipped google: 503" in report.problems
+
+
+def test_llama_swap_loads_first_shard_never_mtp_draft(fakes, clock):
+    _seed_reference(fakes)
+    files = ["MTP/dflash-g-UD-Q8_K_XL.gguf",  # a pending row from before the fix
+             "UD-Q8_K_XL/g-UD-Q8_K_XL-00001-of-00002.gguf",
+             "UD-Q8_K_XL/g-UD-Q8_K_XL-00002-of-00002.gguf"]  # fmt: skip
+    fakes.deps.pick = lambda c: Pick("UD-Q8_K_XL", files, 10)
+    seen = []
+    real_apply = fakes._apply
+
+    def apply(path, text, model_id, expect_present=True):
+        if expect_present:
+            seen.append(text)
+        return real_apply(path, text, model_id, expect_present)
+
+    fakes.deps.apply_config = apply
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert report.graded == [CAND_KEY]
+    shard = fakes.root / "drops" / CAND.gguf_repo / files[1]
+    assert f"-m {shard}\n" in seen[0] and "dflash" not in seen[0]
