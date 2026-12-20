@@ -158,6 +158,7 @@ class Fakes:
         return manifest
 
     def _open_prs(self, rows, notes, skipped):
+        self.notes = notes
         self._event("open_prs", [r.key for r in rows], sorted(notes), skipped)
         return ["https://github.com/x/pr/1"]
 
@@ -623,3 +624,28 @@ def test_launch_flags_cut_paths_and_redact_keys():
     flags = cycle.launch_flags(text, "m")
     assert flags == ("--api-key [REDACTED] --port ${PORT} --hf-token=[REDACTED] "
                      "-m x.gguf --mmproj p.gguf -c 8192")  # fmt: skip
+
+
+def test_each_note_shows_the_reference_counts_it_was_gated_against(fakes, clock):
+    _seed_reference(fakes, pass_skills=12)
+    other = Candidate("Qwen", "Qwen5", "72B", "Qwen/Qwen5-72B",
+                      "unsloth/Qwen5-72B-GGUF", "2026-12-19T00:00:00Z")  # fmt: skip
+    other_key, other_id = "qwen/qwen5/72b", "drop-qwen5-72b"
+    fakes.candidates = [CAND, other]
+    fakes.passes[(CAND_ID, "hermes+skills")] = [11, 12]  # rerun ties the ref's 12
+    fakes.passes[(other_id, "hermes+skills")] = [11, 11]  # rerun: ref now 13
+    fakes.passes[("qwen4-35b", "hermes+skills")] = [12, 13]
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    rows = _ledger(fakes)
+    assert report.graded == [CAND_KEY, other_key]
+    assert rows[CAND_KEY].status == "kept" and rows[other_key].status == "dropped"
+    assert rows[REF_KEY].pass_skills == 13  # the second rerun overwrote it
+    assert (rows[CAND_KEY].ref_pass_skills, rows[CAND_KEY].ref_total) == (12, TOTAL)
+    assert rows[other_key].ref_pass_skills == 13
+    assert rows[CAND_KEY].ref_pass_mcp == 11
+    assert f"- Skills: 12/{TOTAL} (reference {REF_KEY}: 12/{TOTAL})" in (
+        fakes.notes[CAND_KEY]
+    )
+    assert f"- Skills: 11/{TOTAL} (reference {REF_KEY}: 13/{TOTAL})" in (
+        fakes.notes[other_key]
+    )

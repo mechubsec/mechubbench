@@ -530,6 +530,11 @@ class _Cycle:
             if not self._rerun(row, reference, model_id):
                 return
             decision = decide(row.pass_skills, reference.pass_skills, rerun_done=True)
+        # The note must show what this row was gated against; a later rerun
+        # for another candidate overwrites the reference row's counts.
+        row.ref_pass_mcp, row.ref_pass_skills, row.ref_total = (
+            reference.pass_mcp, reference.pass_skills, reference.total,
+        )  # fmt: skip
         row.status, row.note = ("kept" if decision == "keep" else "dropped"), None
         if row.status == "dropped":
             self._drop(row, model_id)

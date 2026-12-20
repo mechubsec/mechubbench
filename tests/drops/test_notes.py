@@ -208,3 +208,11 @@ def test_note_without_launch_flags_says_not_recorded(manifests, reference):
 def test_failure_item_cites_the_attempt_number(row, manifests, reference):
     note = render_note(row, manifests, reference, secrets=[])
     assert "- **nat-miss** on srx-1 (MCP-only, full_failure, attempt 2)" in note
+
+
+def test_note_uses_reference_counts_stored_at_gate_time(manifests, reference):
+    row = make_row()
+    row.ref_pass_mcp, row.ref_pass_skills, row.ref_total = 2, 3, 5
+    note = render_note(row, manifests, reference, secrets=[])  # reference: 5/5
+    assert "- MCP-only: 3/5 (reference r/ref/v: 2/5)" in note
+    assert "- Skills: 4/5 (reference r/ref/v: 3/5)" in note

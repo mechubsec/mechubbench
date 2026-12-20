@@ -7,6 +7,7 @@ Cells with verdict ``infra_error`` are never presented as model failures.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from itertools import zip_longest
 
 from mechubbench.drops.ledger import Row
@@ -121,7 +122,16 @@ def _failure_item(cell: dict, secrets: list[str]) -> str | None:
 
 def render_note(row: Row, manifests: list[dict], reference: Row, *,
                 secrets: list[str]) -> str:  # fmt: skip
-    """Per-model Markdown note; all quoted text is scrubbed of ``secrets``."""
+    """Per-model Markdown note; all quoted text is scrubbed of ``secrets``.
+
+    Reference pass counts are the ones ``row`` was gated against when stored
+    on it (``ref_*``), else the reference row's current counts.
+    """
+    if row.ref_total is not None:
+        reference = replace(
+            reference, pass_mcp=row.ref_pass_mcp,
+            pass_skills=row.ref_pass_skills, total=row.ref_total,
+        )  # fmt: skip
     lines = [
         f"# {row.key}",
         "",
