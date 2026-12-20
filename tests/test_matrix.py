@@ -594,3 +594,20 @@ def test_bare_tokens_scrubbed_from_every_stored_string(tmp_path, monkeypatch):
     assert TOKEN not in text and operator_token not in text
     attempt = _cell(json.loads(text))["attempts"][0]
     assert attempt["final_message"].startswith("I used [REDACTED] as the header")
+
+
+def test_should_continue_stops_before_next_attempt_and_resumes(tmp_path, monkeypatch):
+    Lab(monkeypatch)
+    second = {"id": "flow-trace", "prompt": "trace"}
+    answers = iter([True, False])
+    driver = FakeDriver(["pass"])
+    paused = _matrix(tmp_path, driver, scenarios=[SCENARIO, second],
+                     should_continue=lambda: next(answers))  # fmt: skip
+    assert paused["finished"] is None
+    assert len(driver.calls) == 1
+    on_disk = json.loads((tmp_path / "run.json").read_text())
+    assert on_disk["finished"] is None
+    resumed = _matrix(tmp_path, FakeDriver(["pass"]), scenarios=[SCENARIO, second],
+                      resume=True, should_continue=lambda: True)  # fmt: skip
+    assert resumed["finished"] is not None
+    assert [c["verdict"] for c in resumed["results"]] == ["pass", "pass"]

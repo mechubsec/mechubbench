@@ -35,13 +35,21 @@ def _loaded(http, url: str, key: str) -> list:
 
 
 def busy_reasons(run=subprocess.run, http=httpx) -> list[str]:
-    """Reasons the box is busy: active labbot@* units, loaded models."""
+    """Reasons the box is busy: active labbot@* units, loaded models.
+
+    A failing or missing ``systemctl`` counts as busy (fail closed).
+    """
     reasons = []
-    units = run(
-        ["systemctl", "--user", "list-units", "labbot@*"]
-        + ["--state=active", "--no-legend"],
-        capture_output=True, text=True, check=False,
-    )  # fmt: skip
+    try:
+        units = run(
+            ["systemctl", "--user", "list-units", "labbot@*"]
+            + ["--state=active", "--no-legend"],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [f"systemctl unavailable: {exc}"]  # fail closed: cannot see labbot
+    if units.returncode != 0:
+        return [f"systemctl list-units failed (exit {units.returncode})"]
     for line in (units.stdout or "").splitlines():
         if line.strip():
             reasons.append(f"unit active: {line.split()[0]}")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
@@ -50,9 +51,11 @@ def load_ledger(path: Path) -> list[Row]:
 
 
 def save_ledger(path: Path, rows: list[Row]) -> None:
-    """Write rows sorted by date then key as stable, indented JSON."""
+    """Atomically write rows sorted by date then key as stable, indented JSON."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     ordered = sorted(rows, key=lambda row: (row.date, row.key))
     payload = [asdict(row) for row in ordered]
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    staging = path.with_name(f".{path.name}.tmp")
+    staging.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    os.replace(staging, path)  # atomic: the ledger holds the paths used for deletion

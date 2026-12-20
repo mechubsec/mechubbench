@@ -177,3 +177,16 @@ def test_wait_for_mcp_retries_then_times_out():
     assert len(attempts) == 3
     with pytest.raises(TimeoutError):
         lab.wait_for_mcp(lambda: 1 / 0, sleep, lambda: now[0])
+
+
+def test_power_up_rolls_back_on_keyboard_interrupt():
+    cluster = StuckCluster(stuck=(632,))
+
+    def interrupt(seconds):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt) as info:
+        lab.power_up(cluster, sleep=interrupt)
+    assert info.value.prior[611] == "stopped"
+    shutdowns = [a for a in cluster.actions() if a[1][1] == "shutdown"]
+    assert ("pve2.mechub.org", ["pct", "shutdown", "611"]) in shutdowns

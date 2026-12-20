@@ -141,7 +141,7 @@ def power_up(
             started[vmid] = status  # recorded first: a failed start may still have run
             _control(ssh, vmid, "start")
             _wait_running(vmid, ssh, sleep, clock, GUEST_RUNNING_TIMEOUT_S)
-    except Exception as exc:
+    except BaseException as exc:  # SIGTERM (SystemExit) and Ctrl-C roll back too
         try:
             restore_power(started, ssh)
         except Exception:

@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -259,6 +260,7 @@ def run_matrix(
     timeouts: dict[str, int] | None = None,
     resume: bool = False,
     server_version_overridden: bool = False,
+    should_continue: Callable[[], bool] | None = None,
 ) -> dict:
     """Run every (client, model) entry over every scenario and device.
 
@@ -281,6 +283,9 @@ def run_matrix(
             infra count reset; counted attempts are kept.
         server_version_overridden: ``server_version`` came from the operator,
             not the server; recorded in the manifest.
+        should_continue: Checked before every attempt; when it returns
+            False the manifest is written unfinished (``finished`` None) and
+            the run returns, ready for ``resume``.
 
     Returns:
         The (unredacted) manifest dict.
@@ -339,34 +344,43 @@ def run_matrix(
     bench = _Matrix(inventory, agent_mcp_url, agent_token, operator_mcp, agent_mcp,
                     hosts or {}, timeouts or {})  # fmt: skip
     try:
-        for client, model, driver in entries:
-            pending = [
-                (scenario, device)
-                for scenario in scenarios
-                for device in devices_for(scenario, inventory)
-                if _find_cell(manifest, _key(client, model, scenario, device),
-                              create=False).get("verdict") is None  # fmt: skip
-            ]
-            failure = None
-            if pending and hasattr(driver, "warm_up"):
-                failure = driver.warm_up(model)
-            if failure:
-                # Infra stop for this model only; a resume retries it.
-                manifest.setdefault("notes", []).append(
-                    f"{client} {model}: not run, {failure}"
-                )
-                continue
-            for scenario, device in pending:
-                cell = _find_cell(manifest, _key(client, model, scenario, device))
-                while (verdict := _verdict(cell)) is None:
-                    attempt_number = len(_counted(cell)) + 1
-                    bench.attempt(cell, scenario, device, driver, attempt_number)
-                    _write(manifest, manifest_path, allowed, secrets)
-                cell["verdict"] = verdict
-                cell["fails_before_pass"] = sum(
-                    a["outcome"] != "pass" for a in _counted(cell)
-                )
-        manifest["finished"] = _now()
+        _run_entries(manifest, entries, scenarios, inventory, bench, manifest_path,
+                     allowed, secrets, should_continue)  # fmt: skip
     finally:
         _write(manifest, manifest_path, allowed, secrets)
     return manifest
+
+
+def _run_entries(manifest, entries, scenarios, inventory, bench, manifest_path,
+                 allowed, secrets, should_continue) -> None:  # fmt: skip
+    """Run pending cells; set ``finished`` unless ``should_continue`` stopped it."""
+    for client, model, driver in entries:
+        pending = [
+            (scenario, device)
+            for scenario in scenarios
+            for device in devices_for(scenario, inventory)
+            if _find_cell(manifest, _key(client, model, scenario, device),
+                          create=False).get("verdict") is None  # fmt: skip
+        ]
+        failure = None
+        if pending and hasattr(driver, "warm_up"):
+            failure = driver.warm_up(model)
+        if failure:
+            # Infra stop for this model only; a resume retries it.
+            manifest.setdefault("notes", []).append(
+                f"{client} {model}: not run, {failure}"
+            )
+            continue
+        for scenario, device in pending:
+            cell = _find_cell(manifest, _key(client, model, scenario, device))
+            while (verdict := _verdict(cell)) is None:
+                if should_continue is not None and not should_continue():
+                    return
+                attempt_number = len(_counted(cell)) + 1
+                bench.attempt(cell, scenario, device, driver, attempt_number)
+                _write(manifest, manifest_path, allowed, secrets)
+            cell["verdict"] = verdict
+            cell["fails_before_pass"] = sum(
+                a["outcome"] != "pass" for a in _counted(cell)
+            )
+    manifest["finished"] = _now()

@@ -28,3 +28,23 @@ def test_load_missing_ledger_is_empty(tmp_path):
 
 def test_row_key_normalises_case():
     assert row_key("Qwen", "Qwen4", "35B-A3B") == "qwen/qwen4/35b-a3b"
+
+
+def test_save_ledger_is_atomic(tmp_path, monkeypatch):
+    import os
+
+    path = tmp_path / "ledger.json"
+    save_ledger(path, [_row("a", "2026-01-01")])
+    before = path.read_bytes()
+    replaced = []
+    real_replace = os.replace
+
+    def spy(src, dst):
+        replaced.append((src, dst))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", spy)
+    save_ledger(path, [_row("b", "2026-01-02")])
+    assert replaced and replaced[0][1] == path
+    assert path.read_bytes() != before
+    assert [p.name for p in tmp_path.iterdir()] == ["ledger.json"]

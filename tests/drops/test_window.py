@@ -121,3 +121,16 @@ def test_wait_until_idle_gives_up_at_deadline():
     )
     assert result is False
     assert sleeps == [300] * 4
+
+
+def test_busy_reasons_fail_closed_when_systemctl_fails():
+    idle = FakeHttp({LLAMA: {"running": []}, OLLAMA: {"models": []}})
+
+    def failing(cmd, **kwargs):
+        return type("Result", (), {"stdout": "", "returncode": 1})()
+
+    def missing(cmd, **kwargs):
+        raise FileNotFoundError("systemctl")
+
+    assert busy_reasons(run=failing, http=idle) != []
+    assert busy_reasons(run=missing, http=idle) != []
