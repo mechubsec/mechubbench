@@ -524,10 +524,46 @@ def test_resume_refuses_changed_server_or_corpus(tmp_path, monkeypatch):
                           "http://bench/mcp", TOKEN, object(), path, "2.9.0", {},
                           resume=True, agent_mcp="a")  # fmt: skip
     manifest = json.loads(path.read_text())
+    manifest["corpus_content_sha"] = "0" * 64
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="corpus_content_sha"):
+        _matrix(tmp_path, FakeDriver([]), resume=True)
+    # A manifest from before the content hash falls back to the git SHA.
+    del manifest["corpus_content_sha"]
     manifest["corpus_git_sha"] = "0" * 40
     path.write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="corpus_git_sha"):
         _matrix(tmp_path, FakeDriver([]), resume=True)
+
+
+def test_resume_survives_head_change_with_same_content(tmp_path, monkeypatch):
+    Lab(monkeypatch)
+    second = {"id": "flow-trace", "prompt": "trace"}
+    answers = iter([True, False])
+    _matrix(tmp_path, FakeDriver(["pass"]), scenarios=[SCENARIO, second],
+            should_continue=lambda: next(answers))  # fmt: skip
+    monkeypatch.setattr(matrix, "_git_sha", lambda: "f" * 40)  # results PR pulled
+    resumed = _matrix(tmp_path, FakeDriver(["pass"]), scenarios=[SCENARIO, second],
+                      resume=True)  # fmt: skip
+    assert resumed["finished"] is not None
+
+
+def test_corpus_content_sha_tracks_benchmark_files_only(tmp_path):
+    for name in matrix.CORPUS_FILES:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(name)
+    (tmp_path / "scenarios" / "bench").mkdir(parents=True)
+    (tmp_path / "scenarios" / "bench" / "a.yaml").write_text("id: a")
+    first = matrix.corpus_content_sha(tmp_path)
+    (tmp_path / "README.md").write_text("unrelated")
+    (tmp_path / "results").mkdir()
+    (tmp_path / "results" / "x.json").write_text("{}")
+    assert matrix.corpus_content_sha(tmp_path) == first
+    (tmp_path / "scenarios" / "bench" / "a.yaml").write_text("id: b")
+    assert matrix.corpus_content_sha(tmp_path) != first
+    (tmp_path / "scenarios" / "bench" / "a.yaml").write_text("id: a")
+    (tmp_path / "mechubbench" / "judge.py").write_text("changed")
+    assert matrix.corpus_content_sha(tmp_path) != first
 
 
 def test_server_version_override_and_limits_recorded(tmp_path, monkeypatch):

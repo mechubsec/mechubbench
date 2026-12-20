@@ -7,6 +7,7 @@ attempt, so an interrupted run can be resumed.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -45,6 +46,32 @@ def _git_sha() -> str:
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CORPUS_DIR = "scenarios/bench"
+CORPUS_FILES = ("bench/devices.yaml", "mechubbench/judge.py", "mechubbench/scoring.py")
+
+
+def corpus_content_sha(root: Path = REPO_ROOT) -> str:
+    """SHA-256 of the benchmark set: bench scenarios, devices, judge and scoring.
+
+    Hashes sorted relative paths and bytes, so unrelated commits (results
+    PRs) leave it unchanged while any change to what is run or how it is
+    graded changes it. A missing file hashes as absent.
+    """
+    root = Path(root)
+    paths = sorted(
+        {p.relative_to(root).as_posix() for p in (root / CORPUS_DIR).rglob("*")
+         if p.is_file()} | set(CORPUS_FILES)
+    )  # fmt: skip
+    digest = hashlib.sha256()
+    for relative in paths:
+        target = root / relative
+        digest.update(relative.encode() + b"\0")
+        digest.update(target.read_bytes() if target.is_file() else b"<absent>")
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def render_prompt(prompt: str, device: str | None, hosts: dict[str, str]) -> str:
@@ -295,16 +322,21 @@ def run_matrix(
             restore, or ``MAX_CONSECUTIVE_INFRA`` infra errors in a row (the
             manifest is written first; no further attempts run).
         ValueError: A path-scope scenario declares a fault, or a resume whose
-            server version or corpus git SHA differs from the manifest's.
+            server version or corpus content hash (git SHA for manifests
+            without one) differs from the manifest's.
     """
     for scenario in scenarios:
         if scenario.get("fault") and scenario.get("device_scope") == "path":
             raise ValueError(f"{scenario['id']}: path-scope scenarios take no fault")
     corpus_sha = _git_sha()
+    content_sha = corpus_content_sha()
     if resume and manifest_path.exists():
         manifest = json.loads(manifest_path.read_text())
-        for field, now in (("server_version", server_version),
-                           ("corpus_git_sha", corpus_sha)):  # fmt: skip
+        # Content hash when recorded; manifests from before it use the git SHA.
+        corpus = (("corpus_content_sha", content_sha)
+                  if "corpus_content_sha" in manifest
+                  else ("corpus_git_sha", corpus_sha))  # fmt: skip
+        for field, now in (("server_version", server_version), corpus):
             if manifest.get(field) != now:
                 raise ValueError(
                     f"resume refused: {field} is {now!r}, "
@@ -317,6 +349,7 @@ def run_matrix(
     else:
         manifest = {"schema_version": 2, "run_id": str(uuid.uuid4()),
                     "server_version": server_version, "corpus_git_sha": corpus_sha,
+                    "corpus_content_sha": content_sha,
                     "started": _now(), "finished": None, "results": []}  # fmt: skip
         if server_version_overridden:
             manifest["server_version_overridden"] = True

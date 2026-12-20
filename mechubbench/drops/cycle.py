@@ -143,6 +143,11 @@ def _arm_result(manifest: dict, client: str) -> tuple[int, int] | str:
     return sum(1 for c in graded if c["verdict"] == "pass"), len(graded)
 
 
+def _model_id(row: Row) -> str:
+    """llama-swap id of a candidate row (``drop-*``)."""
+    return swap_id(Candidate(row.lab, row.family, row.variant, "", row.gguf_repo, ""))
+
+
 def _next_cutoff(start: datetime) -> datetime:
     cutoff = datetime.combine(start.date(), LAUNCH_CUTOFF)
     return cutoff if cutoff > start else cutoff + timedelta(days=1)
@@ -168,8 +173,13 @@ def run_cycle(
     if not may_launch_cell(start):
         report.problems.append("refused: no launches from 00:30 to 04:00")
         return report
+    try:
+        run = _Cycle(now_fn, deps, report)  # a bad ledger fails before the lab
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        report.problems.append(f"cannot read the ledger: {exc!r}")
+        return report
     if dry_run:
-        _Cycle(now_fn, deps, report).dry_run()
+        run.dry_run()
         return report
     if not deps.wait_until_idle(_next_cutoff(start)):
         report.problems.append("strix stayed busy until 00:30; nothing run")
@@ -179,7 +189,6 @@ def run_cycle(
     except Exception as exc:  # power_up already shut down what it started
         report.problems.append(f"lab power-up failed: {exc}")
         return report
-    run = _Cycle(now_fn, deps, report)
     try:
         run.bench(max_models, reference_only)
     finally:
@@ -214,9 +223,15 @@ class _Cycle:
         save_ledger(self.deps.ledger_path, self.rows)
 
     def _not_graded(self, row: Row, reason: str) -> None:
+        """Record ``reason``; weights stay, the llama-swap entry goes."""
         row.status, row.note = "not_graded", reason
         self.report.not_graded[row.key] = reason
         self._put(row)
+        error = self._remove_entry(_model_id(row))
+        if error:
+            self.report.problems.append(
+                f"{row.key}: llama-swap entry removal failed: {error}"
+            )
 
     # -- time and runs ------------------------------------------------------
 
@@ -232,7 +247,7 @@ class _Cycle:
         existing = _load(path) if path.exists() else None
         versions = (self.server_version, self.corpus_sha)
         if existing and (existing.get("server_version"),
-                         existing.get("corpus_git_sha")) != versions:  # fmt: skip
+                         existing.get("corpus_content_sha")) != versions:  # fmt: skip
             existing = None  # another server or corpus: start over, never mix
         if existing and existing.get("finished"):
             return existing
@@ -330,13 +345,21 @@ class _Cycle:
         for candidate in found:
             key = row_key(candidate.lab, candidate.family, candidate.variant)
             self.report.skipped.pop(key, None)  # a smaller variant was chosen
-            pairs.append((candidate, self.picks[key]))
+            pick = self.picks.get(key) or self.deps.pick(candidate)
+            if pick is None:
+                self.report.skipped[key] = "doesn't fit in memory"
+                continue
+            pairs.append((candidate, pick))
         return pairs
 
     def _reference(self) -> None:
         """Re-run ``qwen4-35b`` when server, corpus or skills changed since its row."""
         current = self._row(REF_KEY)
         if current and self._reference_current(current):
+            if current.speed is None:  # paused or failed in the probe last time
+                current.speed = self._speed(REF_MODEL)
+                if current.speed is not None:
+                    self._put(current)
             return
         try:
             gguf_paths, binary = reference_setup(self.deps.swap_config.read_text())
@@ -349,7 +372,6 @@ class _Cycle:
         errors = [f"{c}: {r}" for c, r in results.items() if isinstance(r, str)]
         if errors:
             raise _Stop("reference not graded, nothing gated: " + "; ".join(errors))
-        speed = self._speed(REF_MODEL)
         repo = re.search(r"models--([^/]+)--([^/]+)", str(gguf_paths[0]))
         row = Row(
             key=REF_KEY, date=stamp[:10], lab="Qwen", family="Qwen4",
@@ -361,19 +383,21 @@ class _Cycle:
             llama_build=self.deps.llama_build(binary),
             server_version=self.server_version, skills_rev=self.skills_rev,
             pass_mcp=results["hermes"][0], pass_skills=results[SKILLS_ARM][0],
-            total=results[SKILLS_ARM][1], speed=speed, status="reference",
+            total=results[SKILLS_ARM][1], speed=None, status="reference",
             manifests=[str(p) for p in paths.values()], downloaded_paths=[],
             note=None,
         )  # fmt: skip
-        self._put(row)
+        self._put(row)  # saved before the probe: a pause there keeps the arms
         self.report.graded.append(REF_KEY)
+        row.speed = self._speed(REF_MODEL)
+        self._put(row)
 
     def _reference_current(self, ref: Row) -> bool:
         stored = (ref.server_version, ref.skills_rev)
         if stored != (self.server_version, self.skills_rev):
             return False
         manifest = _load(ref.manifests[0]) if ref.manifests else None
-        return bool(manifest) and manifest.get("corpus_git_sha") == self.corpus_sha
+        return bool(manifest) and manifest.get("corpus_content_sha") == self.corpus_sha
 
     def _reference_stamp(self) -> str:
         """Stamp of an unfinished reference run on these versions, else a new one."""
@@ -381,7 +405,7 @@ class _Cycle:
                           reverse=True):  # fmt: skip
             stamp = mcp.name[: -len(f"-{_slug(REF_KEY)}-mcp.json")]
             first = _load(mcp) or {}
-            if (first.get("server_version"), first.get("corpus_git_sha")) != (
+            if (first.get("server_version"), first.get("corpus_content_sha")) != (
                 self.server_version, self.corpus_sha,
             ):  # fmt: skip
                 continue
@@ -428,8 +452,7 @@ class _Cycle:
             raise
 
     def _grade(self, row: Row) -> None:
-        model_id = swap_id(Candidate(row.lab, row.family, row.variant, "",
-                                     row.gguf_repo, ""))  # fmt: skip
+        model_id = _model_id(row)
         self._may_launch()
         error = self._setup(row, model_id)
         if error:
@@ -491,29 +514,31 @@ class _Cycle:
     def _setup(self, row: Row, model_id: str) -> str | None:
         """Add the llama-swap entry and warm up, packaged build then newer one."""
         path = self.deps.swap_config
-        original = path.read_text()
         error = None
         for token in BINARIES:
-            text = add_entry(remove_entry(original, model_id), model_id,
-                             row.downloaded_paths[0], token)  # fmt: skip
-            error = self.deps.apply_config(path, text, model_id, True)
-            error = error or self.deps.warm_up(model_id)
-            if error is None:
-                try:
+            try:
+                text = add_entry(remove_entry(path.read_text(), model_id), model_id,
+                                 row.downloaded_paths[0], token)  # fmt: skip
+                error = self.deps.apply_config(path, text, model_id, True)
+                error = error or self.deps.warm_up(model_id)
+                if error is None:
                     row.llama_build = self.deps.llama_build(_binary(text, token))
                     return None
-                except (KeyError, ValueError, OSError) as exc:
-                    error = f"llama-server build unknown: {exc}"
-        self._remove_entry(model_id)
+            except Exception as exc:  # noqa: BLE001 - any setup failure is setup
+                error = f"{token}: {exc!r}"
         return error
 
     def _remove_entry(self, model_id: str) -> str | None:
+        """Remove our entry if present; an error string when that failed."""
         path = self.deps.swap_config
-        current = path.read_text()
-        trimmed = remove_entry(current, model_id)
-        if trimmed == current:
-            return None
-        return self.deps.apply_config(path, trimmed, model_id, False)
+        try:
+            current = path.read_text()
+            trimmed = remove_entry(current, model_id)
+            if trimmed == current:
+                return None
+            return self.deps.apply_config(path, trimmed, model_id, False)
+        except Exception as exc:  # noqa: BLE001 - reported by the caller
+            return f"{exc!r}"
 
     def _drop(self, row: Row, model_id: str) -> None:
         """Remove the entry, then delete exactly the files this job downloaded."""
@@ -547,9 +572,17 @@ class _Cycle:
             row = self._row(key)
             if row.status not in PUBLISHED or reference is None:
                 continue
-            manifests = [_load(path) or {} for path in row.manifests]
-            notes[key] = render_note(row, manifests, reference,
-                                     secrets=self.deps.secrets)  # fmt: skip
+            manifests = [_load(path) for path in row.manifests]
+            if not manifests or None in manifests:
+                self.report.problems.append(
+                    f"{key}: note skipped, manifest missing or unreadable"
+                )
+                continue
+            try:
+                notes[key] = render_note(row, manifests, reference,
+                                         secrets=self.deps.secrets)  # fmt: skip
+            except Exception as exc:  # noqa: BLE001 - other notes still publish
+                self.report.problems.append(f"{key}: note failed: {exc!r}")
         rows = [row for row in self.rows if row.status != "pending"]
         try:
             self.report.prs = self.deps.open_prs(

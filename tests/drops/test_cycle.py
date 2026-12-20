@@ -48,6 +48,7 @@ class Fakes:
         self.warm_errors: dict[str, list[str | None]] = {}
         self.cell_minutes = 0
         self.server = "3.2.2"
+        self.corpus = "corpus1"
         self.ref_gguf = tmp_path / "hf" / "Qwen4-35B-A3B-UD-Q8_K_XL.gguf"
         self.ref_gguf.parent.mkdir(parents=True)
         self.ref_gguf.write_text("reference weights")
@@ -68,7 +69,7 @@ class Fakes:
             wait_for_mcp=lambda: self._event("wait_for_mcp"),
             lab_healthy=lambda: self._event("healthy") or list(self.problems),
             server_version=lambda: self.server,
-            corpus_sha=lambda: "corpus1",
+            corpus_sha=lambda: self.corpus,
             skills_rev=lambda: "skills1",
             find_candidates=self._find,
             pick=lambda c: Pick("Q8_0", [f"{c.family}-Q8_0.gguf"], 10),
@@ -78,7 +79,8 @@ class Fakes:
             llama_build=lambda binary: f"build-of-{binary}",
             sha256=lambda path: f"sha-{Path(path).name}",
             run_matrix=self._run_matrix,
-            speed_probe=lambda model: {"gen_tps": 40.0, "prompt_tps": 400.0},
+            speed_probe=lambda model: self._event("speed", model)
+            or {"gen_tps": 40.0, "prompt_tps": 400.0},
             open_prs=self._open_prs,
             secrets=["agent-tok", "op-tok"],
             swap_config=self.swap,
@@ -128,7 +130,7 @@ class Fakes:
         manifest = (
             json.loads(Path(path).read_text())
             if resume
-            else {"server_version": self.server, "corpus_git_sha": "corpus1",
+            else {"server_version": self.server, "corpus_content_sha": self.corpus,
                   "finished": None, "results": []}
         )  # fmt: skip
         for index in range(len(manifest["results"]), TOTAL):
@@ -180,7 +182,7 @@ def _ledger(fakes) -> dict[str, Row]:
 def _seed_reference(fakes, server="3.2.2", skills="skills1", pass_skills=12):
     manifest = fakes.deps.runs_dir / "2026-12-01T0500-qwen-qwen4-35b-a3b-mcp.json"
     manifest.parent.mkdir(parents=True, exist_ok=True)
-    manifest.write_text(json.dumps({"corpus_git_sha": "corpus1", "results": []}))
+    manifest.write_text(json.dumps({"corpus_content_sha": "corpus1", "results": []}))
     row = Row(
         key=REF_KEY, date="2026-12-01", lab="Qwen", family="Qwen4",
         variant="35B-A3B", gguf_repo="unknown", gguf_files=["q.gguf"],
@@ -419,3 +421,96 @@ def test_unexpected_error_still_restores_and_reports(fakes, clock):
     report = run_cycle(clock, fakes.deps, dry_run=False)
     assert fakes.names()[-1] == "restore"
     assert any("srxmcp_status" in problem for problem in report.problems)
+
+
+def test_benchmark_content_change_reruns_reference(fakes, clock):
+    _seed_reference(fakes)
+    fakes.candidates = []
+    run_cycle(clock, fakes.deps, dry_run=False)
+    assert "matrix" not in fakes.names()  # same content: no re-run
+    fakes.corpus = "corpus2"
+    run_cycle(clock, fakes.deps, dry_run=False)
+    ref_runs = [e[1:3] for e in fakes.events if e[0] == "matrix"]
+    assert ref_runs == [("qwen4-35b", "hermes"), ("qwen4-35b", "hermes+skills")]
+
+
+def test_corrupt_ledger_leaves_lab_untouched(fakes, clock):
+    fakes.deps.ledger_path.parent.mkdir(parents=True)
+    fakes.deps.ledger_path.write_text("{not json")
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert "power_up" not in fakes.names()
+    assert any("ledger" in problem for problem in report.problems)
+
+
+def test_not_graded_removes_entry_and_reports_failed_removal(fakes, clock):
+    _seed_reference(fakes)
+    fakes.infra[(CAND_ID, "hermes+skills")] = 3
+    real_apply = fakes._apply
+
+    def apply(path, text, model_id, expect_present=True):
+        if not expect_present:
+            fakes._event("apply", model_id, False)
+            return "llama-swap restart failed"
+        return real_apply(path, text, model_id, expect_present)
+
+    fakes.deps.apply_config = apply
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert CAND_KEY in report.not_graded
+    assert ("apply", CAND_ID, False) in fakes.events
+    assert any("restart failed" in problem for problem in report.problems)
+
+
+def test_not_graded_on_infra_removes_entry(fakes, clock):
+    _seed_reference(fakes)
+    fakes.infra[(CAND_ID, "hermes")] = 3
+    run_cycle(clock, fakes.deps, dry_run=False)
+    assert CAND_ID not in fakes.swap.read_text()
+
+
+def test_setup_exception_is_not_graded_not_pending(fakes, clock):
+    _seed_reference(fakes)
+
+    def warm_up(model_id):
+        raise ConnectionError("llama-swap reset the connection")
+
+    fakes.deps.warm_up = warm_up
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    row = _ledger(fakes)[CAND_KEY]
+    assert row.status == "not_graded" and "setup" in report.not_graded[CAND_KEY]
+    assert CAND_ID not in fakes.swap.read_text()
+    assert fakes.names()[-2:] == ["restore", "open_prs"]
+
+
+def test_pause_in_reference_speed_probe_keeps_arm_results(fakes, clock):
+    fakes.candidates = []
+    clock.now = clock_at("00:16")
+    fakes.cell_minutes = 0.5  # 28 reference cells end exactly at 00:30
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert report.paused and "speed" not in fakes.names()
+    ref = _ledger(fakes)[REF_KEY]
+    assert ref.status == "reference" and ref.speed is None
+    fakes.events.clear()
+    clock.now = clock_at("05:00")
+    run_cycle(clock, fakes.deps, dry_run=False)
+    assert "matrix" not in fakes.names()
+    assert ("speed", "qwen4-35b") in fakes.events
+    assert _ledger(fakes)[REF_KEY].speed == {"gen_tps": 40.0, "prompt_tps": 400.0}
+
+
+def test_publish_skips_note_with_missing_manifest(fakes, clock):
+    ref = _seed_reference(fakes)
+    Path(ref.manifests[0]).unlink()
+    report = cycle.CycleReport()
+    run = cycle._Cycle(clock, fakes.deps, report)
+    run.changed = [REF_KEY]
+    run.publish()
+    [(name, keys, noted, skipped)] = [e for e in fakes.events if e[0] == "open_prs"]
+    assert noted == [] and keys == [REF_KEY]
+    assert any("manifest" in problem for problem in report.problems)
+
+
+def test_candidate_without_fits_call_is_picked(fakes, clock):
+    _seed_reference(fakes)
+    fakes.deps.find_candidates = lambda since, known, fits: [CAND]
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert report.graded == [CAND_KEY]
