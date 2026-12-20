@@ -1,0 +1,60 @@
+{
+ "ggml-org/Qwen4-35B-A3B-GGUF": [
+  {
+   "type": "file",
+   "path": "README.md",
+   "size": 1000
+  },
+  {
+   "type": "file",
+   "path": "Qwen4-35B-A3B-Q4_K_M.gguf",
+   "size": 21474836480
+  }
+ ],
+ "unsloth/Qwen4-35B-A3B-GGUF": [
+  {
+   "type": "directory",
+   "path": "UD-Q8_K_XL",
+   "size": 0
+  },
+  {
+   "type": "file",
+   "path": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+   "size": 21474836480
+  },
+  {
+   "type": "file",
+   "path": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf",
+   "size": 17179869184
+  },
+  {
+   "type": "file",
+   "path": "Qwen4-35B-A3B-Q4_K_M.gguf",
+   "size": 21474836480
+  }
+ ],
+ "Qwen/Qwen4-35B-A3B-GGUF": null,
+ "Qwen/Qwen4-8B-GGUF": null,
+ "unsloth/Qwen4-8B-GGUF": [
+  {
+   "type": "file",
+   "path": "Qwen4-8B-Q8_0.gguf",
+   "size": 9663676416
+  }
+ ],
+ "google/gemma-5-27b-it-GGUF": [
+  {
+   "type": "file",
+   "path": "gemma-5-27b-it-Q4_K_M.gguf",
+   "size": 17179869184
+  }
+ ],
+ "mistralai/Mistral-Next-123B-Instruct-GGUF": [
+  {
+   "type": "file",
+   "path": "m-Q4_K_M.gguf",
+   "size": 80530636800
+  }
+ ],
+ "openai/gpt-oss-120b-GGUF": null
+}
