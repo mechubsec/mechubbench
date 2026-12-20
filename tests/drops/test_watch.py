@@ -129,3 +129,44 @@ def test_failing_author_is_skipped_and_recorded_not_fatal():
     assert len(problems) == 2
     assert any("google" in p for p in problems)
     assert any("mistralai" in p for p in problems)
+
+
+GGUF_TREE = [{"path": "m-Q8_0.gguf", "size": 1}]
+DAY = "2026-12-18T00:00:00Z"
+NO_SIZE = {
+    "zai-org": [{"id": "zai-org/GLM-4.7-Flash", "createdAt": DAY}],
+    "moonshotai": [{"id": "moonshotai/Kimi-K2.6", "createdAt": "2026-12-16T00:00:00Z"}],
+    "deepseek-ai": [{"id": "deepseek-ai/DeepSeek-V3.5", "createdAt": DAY}],
+}
+MODALITIES = {
+    "Qwen": [{"id": f"Qwen/{name}", "createdAt": "2026-12-18T00:00:00Z"}
+             for name in ("Qwen4-VL-32B-Instruct", "Qwen-Image-2", "Qwen4-TTS-1.7B",
+                          "Qwen4-ASR-1.7B", "Qwen4-Omni-Vision-30B")],
+    "deepseek-ai": [{"id": "deepseek-ai/DeepSeek-OCR-3B",
+                     "createdAt": "2026-12-18T00:00:00Z"}],
+    "google": [{"id": "google/gemma-diffusion-2B", "createdAt": DAY}],
+}  # fmt: skip
+
+
+def _trees_for(models):
+    return {f"unsloth/{entry['id'].split('/')[1]}-GGUF": GGUF_TREE
+            for entries in models.values() for entry in entries}  # fmt: skip
+
+
+def test_release_without_size_token_is_a_default_variant():
+    hf = make_hf(extra_models=NO_SIZE, extra_trees=_trees_for(NO_SIZE))
+    families = _by_family(find_candidates("2026-12-01", set(), hf))
+    for family in ("GLM-4.7-Flash", "Kimi-K2.6", "DeepSeek-V3.5"):
+        assert families[family].variant == "default"
+        assert families[family].gguf_repo == f"unsloth/{family}-GGUF"
+    known = {"zai-org/glm-4.7-flash/default"}
+    hf = make_hf(extra_models=NO_SIZE, extra_trees=_trees_for(NO_SIZE))
+    assert "GLM-4.7-Flash" not in _by_family(find_candidates("2026-12-01", known, hf))
+
+
+def test_non_chat_modalities_rejected_by_name():
+    hf = make_hf(extra_models=MODALITIES, extra_trees=_trees_for(MODALITIES))
+    found = find_candidates("2026-12-01", set(), hf)
+    rejected = ("VL", "Image", "TTS", "ASR", "Vision", "OCR", "diffusion")
+    assert not [c.source_repo for c in found
+                if any(word in c.source_repo for word in rejected)]  # fmt: skip

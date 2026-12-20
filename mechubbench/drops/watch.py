@@ -20,7 +20,10 @@ LAB_ALLOWLIST = [
     "zai-org",
     "moonshotai",
 ]
-NON_CHAT_WORDS = ("embed", "rerank")
+NON_CHAT_WORDS = ("embed", "rerank", "vision", "image", "diffusion")
+# Short modality tokens only count as whole name parts (Qwen4-VL-32B, *-TTS, *-OCR).
+_NON_CHAT_TOKEN = re.compile(r"(?<![a-z0-9])(vl|tts|asr|ocr)(?![a-z0-9])")
+DEFAULT_VARIANT = "default"  # a release whose name has no size token
 REJECT_WORDS = ("abliterat", "uncensor", "heretic", "merge", "distill", "finetune")
 HF_BASE = "https://huggingface.co"
 
@@ -42,15 +45,21 @@ class Candidate:
     created: str
 
 
-def _split_name(name: str) -> tuple[str, str] | None:
-    """Split ``Qwen4-35B-A3B`` into (family, variant); None if no size token."""
+def _split_name(name: str) -> tuple[str, str]:
+    """Split ``Qwen4-35B-A3B`` into (family, variant).
+
+    A name without a size token (``GLM-4.7-Flash``) is its own family with
+    variant ``default``; whether it fits is decided by ``pick_quant``.
+    """
     match = _VARIANT.search(name)
     if not match or match.start() == 0:
-        return None
+        return name, DEFAULT_VARIANT
     return name[: match.start()], match.group(1)
 
 
 def _size_billions(variant: str) -> float:
+    if variant == DEFAULT_VARIANT:
+        return 0.0
     number = float(re.match(r"\d+(?:\.\d+)?", variant).group())
     return number / 1000 if variant.upper().split("-")[0].endswith("M") else number
 
@@ -109,12 +118,9 @@ def _releases(
             lowered = repo_id.lower()
             if any(word in lowered for word in REJECT_WORDS + NON_CHAT_WORDS):
                 continue
-            if lowered.endswith("-base"):
+            if _NON_CHAT_TOKEN.search(lowered) or lowered.endswith("-base"):
                 continue
-            parts = _split_name(name)
-            if not parts:
-                continue
-            family, variant = parts
+            family, variant = _split_name(name)
             # One release = one row: any known variant retires the whole family.
             if row_key(author, family, "").rpartition("/")[0] in known_families:
                 continue
