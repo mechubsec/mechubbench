@@ -84,8 +84,12 @@ def leaderboard_json(rows: list[Row]) -> dict:
     }
 
 
-def _failure_item(cell: dict) -> str | None:
-    """Markdown item for one failed cell, or None when it is not a model failure."""
+def _failure_item(cell: dict, secrets: list[str]) -> str | None:
+    """Markdown item for one failed cell, or None when it is not a model failure.
+
+    Every quoted field is scrubbed before it is truncated, so a token that
+    straddles the truncation boundary cannot leak a prefix.
+    """
     if cell.get("verdict") in (None, "pass", "infra_error"):
         return None
     counted = [a for a in cell.get("attempts", []) if a.get("outcome") != "infra_error"]
@@ -93,24 +97,25 @@ def _failure_item(cell: dict) -> str | None:
         return None
     attempt = counted[-1]
     arm = dict((c, label) for c, label, _ in ARMS).get(cell["client"], cell["client"])
-    names = [call["name"] for call in attempt.get("tool_calls") or []][
-        -TOOL_CALLS_SHOWN:
-    ]
-    reason = str(attempt.get("reason", "")).replace("\n", "\n  ")
+    names = [
+        _scrub(str(call["name"]), secrets) for call in attempt.get("tool_calls") or []
+    ][-TOOL_CALLS_SHOWN:]
+    reason = _scrub(str(attempt.get("reason", "")), secrets).replace("\n", "\n  ")
+    device = _scrub(str(cell.get("device") or "n/a"), secrets)
+    test = _scrub(str(cell["test"]), secrets)
     lines = [
-        f"- **{cell['test']}** on {cell.get('device') or 'n/a'} "
-        f"({arm}, {cell['verdict']})",
+        f"- **{test}** on {device} ({arm}, {cell['verdict']})",
         f"  - judge reason: {reason}",
         f"  - last tool calls: {', '.join(names) if names else 'none'}",
     ]
-    final = str(attempt.get("final_message") or "")[:FINAL_MESSAGE_LIMIT]
-    lines += [f"  > {line}" for line in final.splitlines()]
+    final = _scrub(str(attempt.get("final_message") or ""), secrets)
+    lines += [f"  > {line}" for line in final[:FINAL_MESSAGE_LIMIT].splitlines()]
     return "\n".join(lines)
 
 
-def render_note(row: Row, manifests: list[dict], reference: Row,
-                secrets: list[str] | None = None) -> str:  # fmt: skip
-    """Per-model Markdown note; all text is scrubbed of ``secrets``."""
+def render_note(row: Row, manifests: list[dict], reference: Row, *,
+                secrets: list[str]) -> str:  # fmt: skip
+    """Per-model Markdown note; all quoted text is scrubbed of ``secrets``."""
     lines = [
         f"# {row.key}",
         "",
@@ -140,13 +145,10 @@ def render_note(row: Row, manifests: list[dict], reference: Row,
         "## Where it failed",
         "",
     ]
-    items = [
-        item
-        for manifest in manifests
-        for cell in manifest.get("results", [])
-        if (item := _failure_item(cell))
-    ]
-    lines += items or [
-        "No failed cells. Cells with infra errors are excluded, not counted."
-    ]
-    return _scrub("\n".join(lines) + "\n", secrets or [])
+    cells = [c for manifest in manifests for c in manifest.get("results", [])]
+    excluded = sum(1 for cell in cells if cell.get("verdict") == "infra_error")
+    items = [item for cell in cells if (item := _failure_item(cell, secrets))]
+    empty = "No failed cells." if cells else "No graded cells."
+    lines += items or [empty]
+    lines += ["", f"{excluded} cells excluded (lab error)."]
+    return _scrub("\n".join(lines) + "\n", secrets)

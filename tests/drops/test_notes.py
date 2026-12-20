@@ -15,6 +15,8 @@ def make_row(
     pass_skills=4,
     gen_tps=40.5,
     date="2026-12-20",
+    total=5,
+    prompt_tps=210.25,
 ):
     return Row(
         key=key,
@@ -31,8 +33,13 @@ def make_row(
         skills_rev="abc123",
         pass_mcp=pass_mcp,
         pass_skills=pass_skills,
-        total=5,
-        speed={"prompt_tps": 210.25, "gen_tps": gen_tps, "prompt_n": 512, "gen_n": 128},
+        total=total,
+        speed={
+            "prompt_tps": prompt_tps,
+            "gen_tps": gen_tps,
+            "prompt_n": 512,
+            "gen_n": 128,
+        },
         status=status,
         manifests=["m.json"],
         downloaded_paths=[],
@@ -100,15 +107,38 @@ def allowed_numbers(row, manifests, reference):
     return set(re.findall(r"\d+(?:\.\d+)?", text))
 
 
-def test_every_number_in_note_comes_from_inputs(row, manifests, reference):
-    note = render_note(row, manifests, reference)
+def test_every_number_in_note_comes_from_inputs(manifests):
+    row = make_row(
+        pass_mcp=13, pass_skills=17, total=23, gen_tps=41.5, prompt_tps=311.75
+    )
+    reference = make_row(
+        "r/ref/v", status="reference", pass_mcp=19, pass_skills=21, total=23,
+        gen_tps=29.5, prompt_tps=188.25,
+    )  # fmt: skip
+    note = render_note(row, manifests, reference, secrets=[TOKEN])
+    assert "- MCP-only: 13/23 (reference r/ref/v: 19/23)" in note
+    assert "- Skills: 17/23 (reference r/ref/v: 21/23)" in note
+    assert "- Generation: 41.5 tok/s (reference 29.5)" in note
+    assert "- Prompt: 311.75 tok/s (reference 188.25)" in note
+    assert "1 cells excluded (lab error)." in note
     numbers = set(re.findall(r"\d+(?:\.\d+)?", note))
-    assert numbers <= allowed_numbers(row, manifests, reference)
-    assert "3/5" in note and "5/5" in note and "40.5" in note
+    assert numbers <= allowed_numbers(row, manifests, reference) | {"1"}
+
+
+def test_no_manifests_says_no_graded_cells(row, reference):
+    note = render_note(row, [], reference, secrets=[])
+    assert "No graded cells." in note and "0 cells excluded (lab error)." in note
+
+
+def test_secret_spanning_truncation_boundary_never_leaks_a_prefix(row, reference):
+    final = "y" * 295 + TOKEN + "tail"
+    cells = [make_cell("hermes", "full_failure", final=final)]
+    note = render_note(row, [{"results": cells}], reference, secrets=[TOKEN])
+    assert all(TOKEN[:n] not in note for n in range(8, len(TOKEN) + 1))
 
 
 def test_failure_items_quote_reason_verbatim(row, manifests, reference):
-    note = render_note(row, manifests, reference)
+    note = render_note(row, manifests, reference, secrets=[TOKEN])
     assert "judge said: wrong zone 7" in note
     assert "nat-miss" in note and "srx-1" in note
     assert "b2, c3, d4" in note and "a1" not in note.split("Where it failed")[1]
