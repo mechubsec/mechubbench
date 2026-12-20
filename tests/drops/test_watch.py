@@ -41,12 +41,18 @@ def test_skips_derivatives_and_unknown_authors(hf):
     assert all(not c.source_repo.startswith("x/") for c in candidates)
 
 
+def test_rejects_listed_words_base_and_non_chat_with_gguf_present(hf):
+    families = _by_family(find_candidates("2026-12-01", set(), hf))
+    for family in ("Zeta", "Omega", "Qwen4-Embedding", "Qwen4-Reranker"):
+        assert family not in families
+
+
 def test_skips_base_only_or_no_gguf(hf):
     candidates = find_candidates("2026-12-01", set(), hf)
     families = _by_family(candidates)
     assert "gpt-oss" not in families  # no GGUF repo anywhere
     assert all(not c.source_repo.endswith("-Base") for c in candidates)
-    assert "Qwen4-Embedding" not in families  # no size token
+    assert "Qwen4-Embedding" not in families  # non-chat, even with a GGUF
 
 
 def test_prefers_ggml_org_then_lab_then_unsloth(hf):
@@ -61,7 +67,7 @@ def test_prefers_ggml_org_then_lab_then_unsloth(hf):
 
 def test_one_per_family_largest_variant_newest_first(hf):
     candidates = find_candidates("2026-12-01", set(), hf)
-    assert [c.family for c in candidates] == ["gemma-5", "Mistral-Next", "Qwen4"]
+    assert [c.family for c in candidates] == ["gemma-5", "Mistral-Next", "Qwen4", "Big"]
     assert _by_family(candidates)["Qwen4"].variant == "35B-A3B"
 
 
@@ -72,4 +78,11 @@ def test_since_filters_old_releases(hf):
 def test_known_key_not_returned(hf):
     known = {"qwen/qwen4/35b-a3b"}
     families = _by_family(find_candidates("2026-12-01", known, hf))
-    assert families["Qwen4"].variant == "8B"
+    assert "Qwen4" not in families  # any known variant retires the family
+
+
+def test_largest_variant_default_and_fits_fallback(hf):
+    assert _by_family(find_candidates("2026-12-01", set(), hf))["Big"].variant == "400B"
+    small_only = lambda cand: cand.variant != "400B"  # noqa: E731
+    picked = _by_family(find_candidates("2026-12-01", set(), hf, fits=small_only))
+    assert picked["Big"].variant == "30B"

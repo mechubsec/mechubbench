@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
@@ -19,6 +20,7 @@ LAB_ALLOWLIST = [
     "zai-org",
     "moonshotai",
 ]
+NON_CHAT_WORDS = ("embed", "rerank")
 REJECT_WORDS = ("abliterat", "uncensor", "heretic", "merge", "distill", "finetune")
 HF_BASE = "https://huggingface.co"
 
@@ -73,11 +75,12 @@ def _find_gguf_repo(author: str, name: str, http: httpx.Client) -> str | None:
     return None
 
 
-def find_candidates(
+def _releases(
     since: str, known_keys: set[str], http: httpx.Client
-) -> list[Candidate]:
-    """Return newest-first candidates since ``since``, one per family (largest)."""
-    best: dict[tuple[str, str], tuple[float, Candidate]] = {}
+) -> dict[tuple[str, str], list[tuple[float, str, str, str, str]]]:
+    """Group eligible new releases by (lab, family); tuples sort by size."""
+    known_families = {key.rpartition("/")[0] for key in known_keys}
+    families: dict[tuple[str, str], list[tuple[float, str, str, str, str]]] = {}
     for author in LAB_ALLOWLIST:
         response = http.get(
             f"{HF_BASE}/api/models",
@@ -94,24 +97,43 @@ def find_candidates(
             owner, _, name = repo_id.partition("/")
             if owner != author or created < since:
                 continue
-            if any(
-                word in repo_id.lower() for word in REJECT_WORDS
-            ) or name.lower().endswith("-base"):
+            lowered = repo_id.lower()
+            if any(word in lowered for word in REJECT_WORDS + NON_CHAT_WORDS):
+                continue
+            if lowered.endswith("-base"):
                 continue
             parts = _split_name(name)
-            if not parts or row_key(author, *parts) in known_keys:
+            if not parts:
                 continue
             family, variant = parts
-            size = _size_billions(variant)
-            slot = (author, family.lower())
-            if slot in best and best[slot][0] >= size:
+            # One release = one row: any known variant retires the whole family.
+            if row_key(author, family, "").rpartition("/")[0] in known_families:
                 continue
+            entry = (_size_billions(variant), variant, repo_id, name, created)
+            families.setdefault((author, family), []).append(entry)
+    return families
+
+
+def find_candidates(
+    since: str,
+    known_keys: set[str],
+    http: httpx.Client,
+    fits: Callable[[Candidate], bool] | None = None,
+) -> list[Candidate]:
+    """Return newest-first candidates since ``since``, one per family.
+
+    A family with any variant already in ``known_keys`` is skipped. Per family
+    the largest variant with a GGUF is returned; when ``fits`` is given, the
+    largest variant with a GGUF for which ``fits(candidate)`` is true.
+    """
+    chosen: list[Candidate] = []
+    for (author, family), entries in _releases(since, known_keys, http).items():
+        for _, variant, repo_id, name, created in sorted(entries, reverse=True):
             gguf_repo = _find_gguf_repo(author, name, http)
-            if gguf_repo:
-                best[slot] = (
-                    size,
-                    Candidate(author, family, variant, repo_id, gguf_repo, created),
-                )
-    return sorted(
-        (cand for _, cand in best.values()), key=lambda cand: cand.created, reverse=True
-    )
+            if not gguf_repo:
+                continue
+            candidate = Candidate(author, family, variant, repo_id, gguf_repo, created)
+            if fits is None or fits(candidate):
+                chosen.append(candidate)
+                break
+    return sorted(chosen, key=lambda cand: cand.created, reverse=True)

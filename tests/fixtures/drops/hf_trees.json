@@ -56,5 +56,47 @@
    "size": 80530636800
   }
  ],
- "openai/gpt-oss-120b-GGUF": null
+ "openai/gpt-oss-120b-GGUF": null,
+ "ggml-org/Qwen4-Embedding-0.6B-GGUF": [
+  {
+   "type": "file",
+   "path": "Qwen4-Embedding-0.6B-Q4_K_M.gguf",
+   "size": 1073741824
+  }
+ ],
+ "ggml-org/Zeta-70B-abliterated-GGUF": [
+  {
+   "type": "file",
+   "path": "Zeta-70B-abliterated-Q4_K_M.gguf",
+   "size": 42949672960
+  }
+ ],
+ "ggml-org/Omega-90B-Base-GGUF": [
+  {
+   "type": "file",
+   "path": "Omega-90B-Base-Q4_K_M.gguf",
+   "size": 53687091200
+  }
+ ],
+ "ggml-org/Qwen4-Reranker-4B-GGUF": [
+  {
+   "type": "file",
+   "path": "Qwen4-Reranker-4B-Q4_K_M.gguf",
+   "size": 3221225472
+  }
+ ],
+ "ggml-org/Big-400B-GGUF": [
+  {
+   "type": "file",
+   "path": "Big-400B-Q4_K_M.gguf",
+   "size": 322122547200
+  }
+ ],
+ "ggml-org/Big-30B-GGUF": [
+  {
+   "type": "file",
+   "path": "Big-30B-Q4_K_M.gguf",
+   "size": 19327352832
+  }
+ ]
 }

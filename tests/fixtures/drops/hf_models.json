@@ -41,6 +41,27 @@
    "tags": [
     "gguf"
    ]
+  },
+  {
+   "id": "Qwen/Zeta-70B-abliterated",
+   "createdAt": "2026-12-12T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Omega-90B-Base",
+   "createdAt": "2026-12-12T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen4-Reranker-4B",
+   "createdAt": "2026-12-12T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
   }
  ],
  "google": [
@@ -72,6 +93,22 @@
   {
    "id": "openai/gpt-oss-120b",
    "createdAt": "2026-12-13T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  }
+ ],
+ "deepseek-ai": [
+  {
+   "id": "deepseek-ai/Big-400B",
+   "createdAt": "2026-12-05T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "deepseek-ai/Big-30B",
+   "createdAt": "2026-12-05T00:00:00.000Z",
    "tags": [
     "gguf"
    ]
