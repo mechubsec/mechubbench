@@ -48,3 +48,17 @@ def test_save_ledger_is_atomic(tmp_path, monkeypatch):
     assert replaced and replaced[0][1] == path
     assert path.read_bytes() != before
     assert [p.name for p in tmp_path.iterdir()] == ["ledger.json"]
+
+
+def test_old_rows_without_new_fields_still_load(tmp_path):
+    import json
+    from dataclasses import asdict
+
+    old = asdict(_row("a", "2026-01-01"))
+    for new_field in ("launch_flags", "ref_pass_mcp", "ref_pass_skills", "ref_total"):
+        old.pop(new_field, None)
+    path = tmp_path / "ledger.json"
+    path.write_text(json.dumps([old]))
+    [row] = load_ledger(path)
+    assert row.launch_flags == ""
+    assert (row.ref_pass_mcp, row.ref_pass_skills, row.ref_total) == (None, None, None)

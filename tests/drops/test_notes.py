@@ -121,7 +121,8 @@ def test_every_number_in_note_comes_from_inputs(manifests):
     assert "- Generation: 41.5 tok/s (reference 29.5)" in note
     assert "- Prompt: 311.75 tok/s (reference 188.25)" in note
     assert "1 cells excluded (lab error)." in note
-    numbers = set(re.findall(r"\d+(?:\.\d+)?", note))
+    labels_removed = note.replace("SHA-256", "")  # a label, not a number claim
+    numbers = set(re.findall(r"\d+(?:\.\d+)?", labels_removed))
     assert numbers <= allowed_numbers(row, manifests, reference) | {"1"}
 
 
@@ -184,3 +185,21 @@ def test_leaderboard_excludes_not_graded_and_lists_dropped_last():
         "a/x/dropped",
     ]
     assert leaderboard_json([]) == {"updated": "", "rows": []}
+
+
+def test_note_pins_gguf_files_sha256_and_launch_flags(manifests, reference):
+    row = make_row()
+    row.gguf_files = ["UD-Q8_K_XL/m-00001-of-00002.gguf",
+                      "UD-Q8_K_XL/m-00002-of-00002.gguf"]  # fmt: skip
+    row.sha256 = ["aa11", "bb22"]
+    row.launch_flags = "--port ${PORT} -c 65536 -m m-00001-of-00002.gguf"
+    note = render_note(row, manifests, reference, secrets=[TOKEN])
+    assert "  - UD-Q8_K_XL/m-00001-of-00002.gguf SHA-256 aa11" in note
+    assert "  - UD-Q8_K_XL/m-00002-of-00002.gguf SHA-256 bb22" in note
+    flags = "`--port ${PORT} -c 65536 -m m-00001-of-00002.gguf`"
+    assert f"- llama-swap launch flags: {flags}" in note
+
+
+def test_note_without_launch_flags_says_not_recorded(manifests, reference):
+    note = render_note(make_row(), manifests, reference, secrets=[])
+    assert "- llama-swap launch flags: not recorded" in note

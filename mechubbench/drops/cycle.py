@@ -113,6 +113,37 @@ def _binary(config_text: str, token: str) -> str:
     return shlex.split(str(macros[match.group(1)]))[0]
 
 
+_SECRET_FLAG = re.compile(r"^--?[\w-]*(key|token|secret|password)", re.IGNORECASE)
+
+
+def launch_flags(config_text: str, model_id: str) -> str:
+    """Published llama-swap launch flags of ``model_id``: its cmd after the binary.
+
+    A ``${macro}`` binary is expanded so its flags count too; absolute paths
+    are cut to file names and key/token/secret/password values redacted.
+
+    Raises:
+        KeyError: The entry or its macro is missing.
+    """
+    config = yaml.safe_load(config_text) or {}
+    argv = shlex.split(str(config["models"][model_id]["cmd"]))
+    macro = re.fullmatch(r"\$\{([^}]+)\}", argv[0])
+    if macro:
+        argv = shlex.split(str((config.get("macros") or {})[macro.group(1)])) + argv[1:]
+    flags, redact_next = [], False
+    for arg in argv[1:]:
+        if redact_next:
+            flags.append("[REDACTED]")
+            redact_next = False
+        elif _SECRET_FLAG.match(arg):
+            name, equals, _ = arg.partition("=")
+            flags.append(f"{name}=[REDACTED]" if equals else arg)
+            redact_next = not equals
+        else:
+            flags.append(Path(arg).name if arg.startswith(("/", "~")) else arg)
+    return " ".join(flags)
+
+
 def reference_setup(config_text: str) -> tuple[list[Path], str]:
     """GGUF file(s) and llama-server binary of the ``qwen4-35b`` llama-swap entry.
 
@@ -380,6 +411,7 @@ class _Cycle:
         try:  # before the arms: a late failure here would cost a full re-run
             sha256 = [self.deps.sha256(p) for p in gguf_paths]
             build = self.deps.llama_build(binary)
+            flags = launch_flags(self.deps.swap_config.read_text(), REF_MODEL)
         except Exception as exc:  # noqa: BLE001 - reference setup, not a model result
             raise _Stop(f"cannot identify the {REF_MODEL} setup: {exc}") from exc
         stamp = self._reference_stamp()
@@ -402,7 +434,7 @@ class _Cycle:
             pass_mcp=results["hermes"][0], pass_skills=results[SKILLS_ARM][0],
             total=results[SKILLS_ARM][1], speed=None, status="reference",
             manifests=[str(p) for p in paths.values()], downloaded_paths=[],
-            note=None,
+            note=None, launch_flags=flags,
         )  # fmt: skip
         self._put(row)  # saved before the probe: a pause there keeps the arms
         self.report.graded.append(REF_KEY)
@@ -540,6 +572,7 @@ class _Cycle:
                 error = error or self.deps.warm_up(model_id)
                 if error is None:
                     row.llama_build = self.deps.llama_build(_binary(text, token))
+                    row.launch_flags = launch_flags(text, model_id)
                     return None
             except Exception as exc:  # noqa: BLE001 - any setup failure is setup
                 error = f"{token}: {exc!r}"

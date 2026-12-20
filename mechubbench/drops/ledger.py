@@ -35,6 +35,11 @@ class Row:
     manifests: list[str]
     downloaded_paths: list[str]
     note: str | None
+    # Added after the first ledgers; the defaults keep older rows loadable.
+    launch_flags: str = ""  # llama-swap cmd after the binary (paths cut to names)
+    ref_pass_mcp: int | None = None  # reference counts this row was gated against
+    ref_pass_skills: int | None = None
+    ref_total: int | None = None
 
 
 def row_key(lab: str, family: str, variant: str) -> str:

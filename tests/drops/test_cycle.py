@@ -602,3 +602,24 @@ def test_unload_failure_is_reported_and_power_still_restored(fakes, clock):
     report = run_cycle(clock, fakes.deps, dry_run=False)
     assert "restore" in fakes.names()
     assert any("llama-swap down" in problem for problem in report.problems)
+
+
+def test_launch_flags_recorded_for_reference_and_candidate(fakes, clock):
+    _seed_reference(fakes, server="2.8.1")  # stale: the reference re-runs
+    run_cycle(clock, fakes.deps, dry_run=False)
+    rows = _ledger(fakes)
+    assert rows[REF_KEY].launch_flags == (
+        "--port ${PORT} -c 262144 -m Qwen4-35B-A3B-UD-Q8_K_XL.gguf"
+    )
+    assert rows[CAND_KEY].launch_flags == "--port ${PORT} -c 65536 -m gemma5-Q8_0.gguf"
+
+
+def test_launch_flags_cut_paths_and_redact_keys():
+    text = (
+        "macros:\n  lcpp: /usr/bin/llama-server --api-key sk-123 --port ${PORT}\n"
+        'models:\n  "m":\n    cmd: |\n      ${lcpp} --hf-token=hf_abc\n'
+        "      -m /home/u/models/x.gguf --mmproj /home/u/p.gguf -c 8192\n"
+    )
+    flags = cycle.launch_flags(text, "m")
+    assert flags == ("--api-key [REDACTED] --port ${PORT} --hf-token=[REDACTED] "
+                     "-m x.gguf --mmproj p.gguf -c 8192")  # fmt: skip

@@ -7,6 +7,8 @@ Cells with verdict ``infra_error`` are never presented as model failures.
 
 from __future__ import annotations
 
+from itertools import zip_longest
+
 from mechubbench.drops.ledger import Row
 from mechubbench.matrix import _scrub
 
@@ -124,7 +126,14 @@ def render_note(row: Row, manifests: list[dict], reference: Row, *,
         "## Setup",
         "",
         f"- GGUF: {row.gguf_repo} ({row.quant})",
+        *[
+            f"  - {name} SHA-256 {sha}"
+            for name, sha in zip_longest(row.gguf_files, row.sha256,
+                                         fillvalue="not recorded")
+        ],  # fmt: skip
         f"- llama.cpp build: {row.llama_build}",
+        "- llama-swap launch flags: "
+        + (f"`{row.launch_flags}`" if row.launch_flags else "not recorded"),
         f"- Server version: {row.server_version}",
         f"- Skills revision: {row.skills_rev}",
         "",
