@@ -39,10 +39,27 @@ class FakeCluster:
         return [(h, a) for h, a in self.cmds if a[0] != "pvesh"]
 
 
+class StuckCluster(FakeCluster):
+    """Starts of `stuck` guests are accepted but the guest never runs."""
+
+    def __init__(self, stuck, **kwargs):
+        super().__init__(**kwargs)
+        self.stuck = stuck
+
+    def __call__(self, host, argv):
+        if argv[0] != "pvesh" and argv[1] == "start" and int(argv[2]) in self.stuck:
+            self.cmds.append((host, argv))
+            return ""
+        return super().__call__(host, argv)
+
+
 @pytest.mark.parametrize(
     "override",
     [
         {"tags": "protected;test"},
+        {"tags": "disposable; protected"},
+        {"tags": "Disposable,PROTECTED"},
+        {"type": "vm"},
         {"tags": "disposable;protected"},
         {"tags": "bench"},
         {"tags": None},
@@ -71,20 +88,17 @@ def test_starts_only_stopped_guests_on_their_own_node():
 
 
 def test_power_up_times_out_when_guest_never_runs():
-    cluster = FakeCluster()
-    cluster.__class__ = type(
-        "Stuck",
-        (FakeCluster,),
-        {"__call__": lambda self, h, a: FakeCluster.__call__(self, h, a)
-         if a[0] == "pvesh" or a[1] != "start" else ""},
-    )
+    cluster = StuckCluster(stuck=(632,))
     now = [0.0]
-    with pytest.raises(TimeoutError):
+    with pytest.raises(TimeoutError) as info:
         lab.power_up(
             cluster,
             sleep=lambda s: now.__setitem__(0, now[0] + s),
             clock=lambda: now[0],
         )
+    assert info.value.prior[611] == "stopped"
+    shutdowns = [a for a in cluster.actions() if a[1][1] == "shutdown"]
+    assert ("pve2.mechub.org", ["pct", "shutdown", "611"]) in shutdowns
 
 
 def test_restore_power_stops_only_what_it_started():
@@ -97,11 +111,26 @@ def test_restore_power_stops_only_what_it_started():
     ]
 
 
-def test_restore_power_refuses_if_tag_turned_protected():
-    cluster = FakeCluster({611: {"tags": "protected"}})
-    with pytest.raises(LabRefused):
-        lab.restore_power({611: "stopped"}, cluster)
-    assert cluster.actions() == []
+def test_restore_power_per_guest_check_and_aggregate_error():
+    cluster = FakeCluster(
+        {611: {"tags": "protected"}}, running=(611, 632, 633, 634, 635)
+    )
+    prior = {611: "stopped", 632: "stopped", 633: "stopped"}
+    with pytest.raises(LabRefused, match="611"):
+        lab.restore_power(prior, cluster)
+    assert cluster.actions() == [
+        ("pve3.mechub.org", ["qm", "shutdown", "632"]),
+        ("pve3.mechub.org", ["pct", "shutdown", "633"]),
+    ]
+
+
+def test_restore_power_accepts_string_keys_and_reports_bad_ones():
+    cluster = FakeCluster(running=(611, 633))
+    with pytest.raises(LabRefused) as info:
+        prior = {"611": "stopped", "abc": "stopped", "999": "stopped"}
+        lab.restore_power(prior, cluster)
+    assert "abc" in str(info.value) and "999" in str(info.value)
+    assert cluster.actions() == [("pve2.mechub.org", ["pct", "shutdown", "611"])]
 
 
 class FakeMCP:

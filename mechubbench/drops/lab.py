@@ -7,6 +7,7 @@ checked against fresh cluster data immediately before every start/stop.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -68,32 +69,41 @@ def guests(ssh: Ssh = run_ssh) -> list[Guest]:
             node=item["node"],
             kind=item["type"],
             status=item["status"],
-            tags=set(filter(None, (item.get("tags") or "").split(";"))),
+            tags=set(re.split(r"[;,\s]+", (item.get("tags") or "").casefold())) - {""},
         )
         for item in json.loads(raw)
     ]
 
 
+_TOOL_BY_KIND = {"qemu": "qm", "lxc": "pct"}
+
+
+def _check_guest(vmid: int, guest: Guest | None) -> None:
+    """Raise LabRefused unless `guest` has a known type and is safe to touch."""
+    if guest is None:
+        raise LabRefused(f"guest {vmid} is missing from the cluster")
+    if guest.kind not in _TOOL_BY_KIND:
+        raise LabRefused(f"guest {vmid} has unsupported type {guest.kind!r}")
+    if "protected" in guest.tags or "disposable" not in guest.tags:
+        raise LabRefused(
+            f"guest {vmid} ({guest.name}) tags {sorted(guest.tags)} "
+            "fail the disposable/not-protected check"
+        )
+
+
 def _checked_targets(ssh: Ssh) -> dict[int, Guest]:
-    """Fresh-fetch the bench guests; raise LabRefused if any fails the tag check."""
+    """Fresh-fetch the bench guests; raise LabRefused if any fails the check."""
     by_vmid = {guest.vmid: guest for guest in guests(ssh)}
     for vmid in BENCH_GUESTS:
-        guest = by_vmid.get(vmid)
-        if guest is None:
-            raise LabRefused(f"guest {vmid} is missing from the cluster")
-        if "protected" in guest.tags or "disposable" not in guest.tags:
-            raise LabRefused(
-                f"guest {vmid} ({guest.name}) tags {sorted(guest.tags)} "
-                "fail the disposable/not-protected check"
-            )
+        _check_guest(vmid, by_vmid.get(vmid))
     return {vmid: by_vmid[vmid] for vmid in BENCH_GUESTS}
 
 
 def _control(ssh: Ssh, vmid: int, verb: str) -> None:
-    """Start or shut down one guest on its own node, re-checking tags first."""
-    guest = _checked_targets(ssh)[vmid]
-    tool = "qm" if guest.kind == "qemu" else "pct"
-    ssh(f"{guest.node}.mechub.org", [tool, verb, str(int(vmid))])
+    """Start or shut down one guest on its own node after a fresh tag check of it."""
+    guest = {g.vmid: g for g in guests(ssh)}.get(vmid)
+    _check_guest(vmid, guest)
+    ssh(f"{guest.node}.mechub.org", [_TOOL_BY_KIND[guest.kind], verb, str(vmid)])
 
 
 def _wait_running(vmid, ssh, sleep, clock, timeout_s) -> None:
@@ -114,25 +124,60 @@ def power_up(
 ) -> dict[int, str]:
     """Start the stopped bench guests; return each guest's prior status.
 
+    On any failure after the first start, guests already started are shut
+    down (best effort) and the original error is re-raised with the partial
+    prior states on its `prior` attribute.
+
     Raises:
-        LabRefused: Before starting anything, if any target fails the tag check.
+        LabRefused: Before starting anything, if any target fails the check.
         TimeoutError: If a started guest is not running within 300 s.
     """
     prior = {vmid: guest.status for vmid, guest in _checked_targets(ssh).items()}
-    for vmid, status in prior.items():
-        if status == "running":
-            continue
-        _control(ssh, vmid, "start")
-        _wait_running(vmid, ssh, sleep, clock, GUEST_RUNNING_TIMEOUT_S)
+    started: dict[int, str] = {}
+    try:
+        for vmid, status in prior.items():
+            if status == "running":
+                continue
+            started[vmid] = status  # recorded first: a failed start may still have run
+            _control(ssh, vmid, "start")
+            _wait_running(vmid, ssh, sleep, clock, GUEST_RUNNING_TIMEOUT_S)
+    except Exception as exc:
+        try:
+            restore_power(started, ssh)
+        except Exception:
+            pass  # best effort; the original error matters more
+        exc.prior = prior
+        raise
     return prior
 
 
-def restore_power(prior: dict[int, str], ssh: Ssh = run_ssh) -> None:
-    """Shut down only the guests `power_up` started (prior status not running)."""
-    for vmid, status in prior.items():
-        if status == "running" or vmid not in BENCH_GUESTS:
+def restore_power(prior: dict, ssh: Ssh = run_ssh) -> None:
+    """Shut down only the guests `power_up` started (prior status not running).
+
+    Each guest gets its own fresh tag check; a failure never stops the
+    remaining guests. Keys may be strings (JSON round trip).
+
+    Raises:
+        LabRefused: Listing every guest that could not be shut down.
+    """
+    failures = []
+    for raw_key, status in prior.items():
+        try:
+            vmid = int(raw_key)
+        except (TypeError, ValueError):
+            failures.append(f"invalid vmid key {raw_key!r}")
             continue
-        _control(ssh, vmid, "shutdown")
+        if vmid not in BENCH_GUESTS:
+            failures.append(f"vmid {vmid} is not a bench guest")
+            continue
+        if status == "running":
+            continue
+        try:
+            _control(ssh, vmid, "shutdown")
+        except Exception as exc:
+            failures.append(f"{vmid}: {exc}")
+    if failures:
+        raise LabRefused("restore_power failed: " + "; ".join(failures))
 
 
 def wait_for_mcp(
