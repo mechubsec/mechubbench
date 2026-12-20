@@ -207,3 +207,28 @@ def test_apply_config_removal_rolls_back_when_server_unreachable(tmp_path):
     )
     assert error is not None and path.read_text() == "old"
     assert len(restarts) == 2
+
+
+def test_apply_config_writes_atomically_in_the_same_dir(tmp_path, monkeypatch):
+    import mechubbench.drops.swap as swap_module
+
+    path = tmp_path / "config.yaml"
+    path.write_text("old")
+    path.chmod(0o600)
+    replaced = []
+    real_replace = swap_module.os.replace
+
+    def recording_replace(src, dst):
+        replaced.append((Path(src), Path(dst), Path(src).read_text()))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(swap_module.os, "replace", recording_replace)
+    error = apply_config(path, "new", "drop-x", restart=lambda: None,
+                         list_models=lambda: ["drop-x"], timeout=1)  # fmt: skip
+    assert error is None and path.read_text() == "new"
+    [(src, dst, text)] = replaced
+    assert dst == path.resolve() and src.parent == path.resolve().parent and text == "new"
+    assert (path.stat().st_mode & 0o777) == 0o600
+    assert (tmp_path / "config.yaml.bak").read_text() == "old"
+    names = sorted(p.name for p in tmp_path.iterdir())
+    assert names == ["config.yaml", "config.yaml.bak"]

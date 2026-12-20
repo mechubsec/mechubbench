@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -92,6 +93,18 @@ def _fetch_model_ids(base_url: str = SWAP_URL) -> list[str] | None:
         return None
 
 
+def _atomic_write(path: Path, text: str) -> None:
+    """Replace ``path`` with ``text`` via a temp file in the same dir + os.replace.
+
+    A symlinked config is written through to its target, never replaced by a file.
+    """
+    target = Path(path).resolve()
+    staging = target.with_name(f".{target.name}.tmp")
+    staging.write_text(text)
+    shutil.copymode(target, staging)
+    os.replace(staging, target)
+
+
 def apply_config(
     path: Path,
     new_text: str,
@@ -104,21 +117,22 @@ def apply_config(
 ) -> str | None:
     """Write ``new_text``, restart llama-swap, and wait for ``model_id``.
 
-    A ``.bak`` of the old config is kept. If the restart fails or the model
-    does not appear (or, with ``expect_present=False``, does not disappear)
-    within ``timeout``, the backup is restored, llama-swap restarted again,
-    and the error string returned. Returns None on success.
+    The config is replaced atomically; a ``.bak`` of the old one is kept.
+    If the restart fails or the model does not appear (or, with
+    ``expect_present=False``, does not disappear) within ``timeout``, the
+    backup is restored, llama-swap restarted again, and the error string
+    returned. Returns None on success.
     """
     path = Path(path)
     backup = path.with_name(path.name + ".bak")
     shutil.copy2(path, backup)
-    path.write_text(new_text)
+    _atomic_write(path, new_text)
     error = _restart_and_wait(
         restart, list_models, model_id, timeout, poll_interval, expect_present
     )
     if error is None:
         return None
-    shutil.copy2(backup, path)
+    _atomic_write(path, backup.read_text())
     try:
         restart()
     except Exception as exc:  # noqa: BLE001 - report both failures
