@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from datetime import time as clock_time
 
 import httpx
@@ -12,6 +12,8 @@ import httpx
 QUIET_START = clock_time(1, 0)
 QUIET_END = clock_time(4, 0)
 LAUNCH_CUTOFF = clock_time(0, 30)
+# Restore, judging and llama-swap unload after an attempt's own timeout.
+LAUNCH_MARGIN = timedelta(minutes=10)
 LLAMA_SWAP_URL = "http://127.0.0.1:8081/running"
 OLLAMA_URL = "http://127.0.0.1:11434/api/ps"
 
@@ -21,9 +23,18 @@ def in_quiet_window(now: datetime) -> bool:
     return QUIET_START <= now.time() < QUIET_END
 
 
-def may_launch_cell(now: datetime) -> bool:
-    """False from 00:30 up to 04:00, so no new cell starts near the window."""
-    return not (LAUNCH_CUTOFF <= now.time() < QUIET_END)
+def may_launch_cell(now: datetime, attempt_timeout_s: int = 0) -> bool:
+    """Whether an attempt may start at ``now``.
+
+    False from 00:30 up to 04:00, and whenever an attempt started now could,
+    with its ``attempt_timeout_s`` plus a 10-minute margin, run past 01:00.
+    """
+    if LAUNCH_CUTOFF <= now.time() < QUIET_END:
+        return False
+    quiet = datetime.combine(now.date(), QUIET_START)
+    if quiet <= now:
+        quiet += timedelta(days=1)
+    return now + timedelta(seconds=attempt_timeout_s) + LAUNCH_MARGIN <= quiet
 
 
 def _loaded(http, url: str, key: str) -> list:

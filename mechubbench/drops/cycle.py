@@ -1,7 +1,9 @@
 """One unattended model-drop cycle: lab up, reference, candidates, gate, PRs.
 
 Safety rules this module enforces:
-- nothing launches from 00:30 to 04:00 (a run in progress pauses, resumable);
+- nothing launches from 00:30 to 04:00, nor when an attempt's timeout plus a
+  10-minute margin would reach 01:00 (a run in progress pauses, resumable);
+- llama-swap models are unloaded when a cycle pauses or ends;
 - lab power is restored in ``finally``, also on SIGTERM/Ctrl-C;
 - an unhealthy lab grades nothing;
 - infrastructure trouble makes a model ``not_graded`` (weights kept), never a fail;
@@ -74,6 +76,8 @@ class CycleDeps:
     run_matrix: Callable[..., dict]  # (model, client, path, *, resume, should_continue)
     speed_probe: Callable[[str], dict]
     open_prs: Callable[[list[Row], dict[str, str], list[tuple[str, str]]], list[str]]
+    unload_models: Callable[[], None]  # llama-swap: unload everything
+    attempt_timeout_s: int  # per-attempt client timeout; moves the last launch
     secrets: list[str]
     swap_config: Path
     ledger_path: Path
@@ -82,7 +86,7 @@ class CycleDeps:
 
 
 class _Paused(Exception):
-    """The 00:30 launch cutoff was reached; resume on the next run."""
+    """The launch cutoff was reached; resume on the next run."""
 
 
 class _Stop(Exception):
@@ -171,8 +175,8 @@ def run_cycle(
     """
     report = CycleReport()
     start = now_fn()
-    if not may_launch_cell(start):
-        report.problems.append("refused: no launches from 00:30 to 04:00")
+    if not may_launch_cell(start, deps.attempt_timeout_s):
+        report.problems.append("refused: an attempt could run into 01:00-04:00")
         return report
     try:
         run = _Cycle(now_fn, deps, report)  # a bad ledger fails before the lab
@@ -193,6 +197,10 @@ def run_cycle(
     try:
         run.bench(max_models, reference_only)
     finally:
+        try:  # paused or finished: nothing may stay loaded into 01:00
+            deps.unload_models()
+        except Exception as exc:  # noqa: BLE001 - reported, power still restored
+            report.problems.append(f"unloading llama-swap models failed: {exc}")
         try:
             deps.restore_power(prior)
         except Exception as exc:  # noqa: BLE001 - reported, never masks the run
@@ -236,8 +244,11 @@ class _Cycle:
 
     # -- time and runs ------------------------------------------------------
 
+    def _launch_ok(self) -> bool:
+        return may_launch_cell(self.now_fn(), self.deps.attempt_timeout_s)
+
     def _may_launch(self) -> None:
-        if not may_launch_cell(self.now_fn()):
+        if not self._launch_ok():
             raise _Paused
 
     def _path(self, stamp: str, key: str, suffix: str) -> Path:
@@ -256,7 +267,7 @@ class _Cycle:
         try:
             manifest = self.deps.run_matrix(
                 model, client, path, resume=existing is not None,
-                should_continue=lambda: may_launch_cell(self.now_fn()),
+                should_continue=self._launch_ok,
             )  # fmt: skip
         except Exception as exc:  # golden drift, failed restore, infra streak
             raise _Stop(f"{model} {client}: run stopped: {exc}") from exc

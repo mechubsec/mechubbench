@@ -157,6 +157,18 @@ def _restart_and_wait(restart, list_models, model_id, timeout, poll_interval, pr
         time.sleep(poll_interval)
 
 
+def unload_models(base_url: str = SWAP_URL, http=httpx) -> None:
+    """Unload every model llama-swap is running (``GET /unload``).
+
+    Called when a cycle pauses or ends, so no model stays resident (its TTL
+    is 900 s) into the other agent's 01:00 jobs.
+
+    Raises:
+        httpx.HTTPError: llama-swap did not answer or refused.
+    """
+    http.get(f"{base_url.rstrip('/')}/unload", timeout=60).raise_for_status()
+
+
 def llama_build(binary: str, run: Callable[[list[str]], str] | None = None) -> str:
     """Return the llama-server build number from ``--version`` (``build N``)."""
     cmd = [binary, "--version"]

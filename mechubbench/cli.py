@@ -728,6 +728,8 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         open_prs=lambda rows, notes, skipped: publish.open_prs(
             rows, notes, repos, False, secrets=secrets, skipped=skipped
         ),
+        unload_models=lambda: swap.unload_models(args.base_url.removesuffix("/v1")),
+        attempt_timeout_s=_client_timeouts(config, ["hermes"])["hermes"],
         secrets=secrets,
         swap_config=Path(args.swap_config).expanduser(),
         ledger_path=Path(args.ledger),

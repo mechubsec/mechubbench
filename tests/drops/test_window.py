@@ -134,3 +134,27 @@ def test_busy_reasons_fail_closed_when_systemctl_fails():
 
     assert busy_reasons(run=failing, http=idle) != []
     assert busy_reasons(run=missing, http=idle) != []
+
+
+@pytest.mark.parametrize(
+    "hhmm,launch",
+    [("00:19", True), ("00:20", True), ("00:21", False), ("23:00", True),
+     ("04:00", True), ("00:45", False)],
+)  # fmt: skip
+def test_no_launch_when_attempt_plus_margin_would_reach_0100(hhmm, launch):
+    # hermes timeout_s 1800 + 10 min margin: the last launch is 00:20
+    assert may_launch_cell(at(hhmm), attempt_timeout_s=1800) is launch
+
+
+def test_unload_models_hits_llama_swap_unload():
+    from mechubbench.drops.swap import unload_models
+
+    calls = []
+
+    class Http:
+        def get(self, url, **kwargs):
+            calls.append(url)
+            return FakeResponse({})
+
+    unload_models("http://127.0.0.1:8081", http=Http())
+    assert calls == ["http://127.0.0.1:8081/unload"]

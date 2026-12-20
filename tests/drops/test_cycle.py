@@ -82,6 +82,8 @@ class Fakes:
             speed_probe=lambda model: self._event("speed", model)
             or {"gen_tps": 40.0, "prompt_tps": 400.0},
             open_prs=self._open_prs,
+            unload_models=lambda: self._event("unload"),
+            attempt_timeout_s=0,
             secrets=["agent-tok", "op-tok"],
             swap_config=self.swap,
             ledger_path=tmp_path / "state" / "ledger.json",
@@ -201,7 +203,8 @@ def test_unhealthy_lab_grades_nothing_and_restores_power(fakes, clock):
     report = run_cycle(clock, fakes.deps, dry_run=False)
     assert report.graded == [] and report.prs == []
     assert any("golden drift" in problem for problem in report.problems)
-    assert fakes.names() == ["idle", "power_up", "wait_for_mcp", "healthy", "restore"]
+    assert fakes.names() == ["idle", "power_up", "wait_for_mcp", "healthy", "unload",
+                             "restore"]
     assert fakes.events[-1] == ("restore", {611: "stopped"})
     assert load_ledger(fakes.deps.ledger_path) == []
 
@@ -568,3 +571,34 @@ def test_reference_hash_and_build_read_before_its_arms_run(fakes, clock):
     assert "matrix" not in fakes.names()  # nothing spent on arms we cannot record
     assert any("weights unreadable" in problem for problem in report.problems)
     assert fakes.names()[-1] == "restore"
+
+
+def test_attempt_timeout_moves_the_last_launch_and_models_are_unloaded(fakes, clock):
+    _seed_reference(fakes)
+    clock.now = clock_at("00:00")
+    fakes.cell_minutes = 5
+    fakes.deps.attempt_timeout_s = 1800  # last launch 00:20 (01:00 - 30 - 10 min)
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert report.paused
+    name = f"2026-12-21-{CAND_KEY.replace('/', '-')}-mcp.json"
+    paused = json.loads((fakes.deps.runs_dir / name).read_text())
+    assert len(paused["results"]) == 5  # 00:00 .. 00:20
+    assert fakes.names()[-2:] == ["unload", "restore"]
+
+
+def test_models_unloaded_after_a_finished_cycle(fakes, clock):
+    _seed_reference(fakes)
+    run_cycle(clock, fakes.deps, dry_run=False)
+    assert fakes.names()[-3:] == ["unload", "restore", "open_prs"]
+
+
+def test_unload_failure_is_reported_and_power_still_restored(fakes, clock):
+    _seed_reference(fakes)
+
+    def broken():
+        raise ConnectionError("llama-swap down")
+
+    fakes.deps.unload_models = broken
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert "restore" in fakes.names()
+    assert any("llama-swap down" in problem for problem in report.problems)
