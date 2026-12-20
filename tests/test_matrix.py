@@ -279,13 +279,15 @@ def test_manifest_redacted_and_has_no_token(tmp_path, monkeypatch):
 def test_cli_matrix_wires_tokens_version_and_hermes(tmp_path, monkeypatch):
     from mechubbench import cli
 
+    (tmp_path / "skills" / "srx-nat").mkdir(parents=True)
+    (tmp_path / "skills" / "srx-nat" / "SKILL.md").write_text("x")
     (tmp_path / "agent").write_text(TOKEN + "\n")
     (tmp_path / "operator").write_text("operator-secret\n")
     (tmp_path / "golden.json").write_text("{}")
     (tmp_path / "clients.yaml").write_text(
         "codex: {model: gpt-6.2-astra, timeout_s: 60}\n"
-        "hermes: {models: llama-swap, exclude: [gemma4], base_url: 'http://o:8081/v1',"
-        " timeout_s: 90, skills_dir: /s, skills: [srx-nat]}\n"
+        f"hermes: {{models: llama-swap, exclude: [gemma4], base_url: 'http://o:8081/v1',"
+        f" timeout_s: 90, skills_dir: {tmp_path / 'skills'}, skills: [srx-nat]}}\n"
     )
     scenario = tmp_path / "s.yaml"
     scenario.write_text("id: read-explain\nprompt: hi\n")

@@ -272,6 +272,13 @@ def test_hermes_skills_arm_preloads_each_skill(tmp_path, fake_runner):
     assert fake_runner.calls[0].home_had("skills/srx-nat/SKILL.md")
 
 
+def test_hermes_rejects_missing_skill_or_dir(tmp_path):
+    with pytest.raises(ValueError, match="srx-nat"):
+        HermesDriver("http://x/v1", skills_dir=tmp_path, skills=["srx-nat"])
+    with pytest.raises(ValueError, match="skills_dir"):
+        HermesDriver("http://x/v1", skills=["srx-nat"])
+
+
 def test_hermes_no_skills_arm_passes_no_s_flag(tmp_path, fake_runner):
     HermesDriver("http://x/v1", tmp_root=tmp_path, runner=fake_runner).run(
         "p", "m", "http://mcp", "tok", 5

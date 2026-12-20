@@ -87,6 +87,11 @@ class HermesDriver:
         tmp_root: Path | None = None,
         runner: Callable[..., subprocess.CompletedProcess] = run_in_group,
     ):
+        if skills and skills_dir is None:
+            raise ValueError("hermes skills are set but skills_dir is not")
+        for name in skills or []:
+            if not (skills_dir / name / "SKILL.md").is_file():
+                raise ValueError(f"hermes skill {name!r} not found in {skills_dir}")
         self.base_url = base_url.rstrip("/")
         self.skills_dir = skills_dir
         self.skills = skills or []
