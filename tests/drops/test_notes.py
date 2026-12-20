@@ -1,0 +1,156 @@
+import re
+
+import pytest
+
+from mechubbench.drops.ledger import Row
+from mechubbench.drops.notes import leaderboard_json, render_leaderboard, render_note
+
+TOKEN = "s3cr3t-bench-token"
+
+
+def make_row(
+    key="q/f/v",
+    status="kept",
+    pass_mcp=3,
+    pass_skills=4,
+    gen_tps=40.5,
+    date="2026-12-20",
+):
+    return Row(
+        key=key,
+        date=date,
+        lab="q",
+        family="f",
+        variant=key.split("/")[-1],
+        gguf_repo="org/repo-GGUF",
+        gguf_files=["a.gguf"],
+        sha256=["ab12"],
+        quant="Q4_K_M",
+        llama_build="b7001",
+        server_version="3.2.2",
+        skills_rev="abc123",
+        pass_mcp=pass_mcp,
+        pass_skills=pass_skills,
+        total=5,
+        speed={"prompt_tps": 210.25, "gen_tps": gen_tps, "prompt_n": 512, "gen_n": 128},
+        status=status,
+        manifests=["m.json"],
+        downloaded_paths=[],
+        note=None,
+    )
+
+
+def make_cell(
+    client,
+    verdict,
+    reason="judge said: wrong zone 7",
+    final="x" * 400,
+    calls=("a1", "b2", "c3", "d4"),
+):
+    return {
+        "client": client,
+        "model": "m",
+        "test": "nat-miss",
+        "device": "srx-1",
+        "platform": "srx",
+        "verdict": verdict,
+        "attempts": [
+            {"n": 1, "outcome": "infra_error", "reason": "boom", "wall_s": None},
+            {
+                "n": 2,
+                "outcome": "fail",
+                "reason": reason,
+                "final_message": final,
+                "wall_s": 9.5,
+                "usage": None,
+                "tool_calls": [{"name": name, "input": "{}"} for name in calls],
+            },
+        ],
+    }
+
+
+@pytest.fixture
+def reference():
+    return make_row(
+        "r/ref/v", status="reference", pass_mcp=5, pass_skills=5, gen_tps=30.0
+    )
+
+
+@pytest.fixture
+def row():
+    return make_row()
+
+
+@pytest.fixture
+def manifests():
+    return [
+        {
+            "results": [
+                make_cell("hermes", "full_failure"),
+                make_cell("hermes+skills", "pass"),
+                make_cell("hermes", "infra_error", reason="INFRA-ONLY"),
+            ]
+        }
+    ]
+
+
+def allowed_numbers(row, manifests, reference):
+    text = " ".join(str(v) for r in (row, reference) for v in vars(r).values())
+    text += " " + str(row.speed) + str(reference.speed) + str(manifests)
+    return set(re.findall(r"\d+(?:\.\d+)?", text))
+
+
+def test_every_number_in_note_comes_from_inputs(row, manifests, reference):
+    note = render_note(row, manifests, reference)
+    numbers = set(re.findall(r"\d+(?:\.\d+)?", note))
+    assert numbers <= allowed_numbers(row, manifests, reference)
+    assert "3/5" in note and "5/5" in note and "40.5" in note
+
+
+def test_failure_items_quote_reason_verbatim(row, manifests, reference):
+    note = render_note(row, manifests, reference)
+    assert "judge said: wrong zone 7" in note
+    assert "nat-miss" in note and "srx-1" in note
+    assert "b2, c3, d4" in note and "a1" not in note.split("Where it failed")[1]
+    assert "> " + "x" * 300 in note and "x" * 301 not in note
+    assert "INFRA-ONLY" not in note
+    assert "wrong zone" in note.split("Where it failed")[1]
+    assert note.count("nat-miss") == 1  # the passing skills cell is not listed
+
+
+def test_note_scrubs_tokens(row, reference):
+    leaky = [
+        {
+            "results": [
+                make_cell(
+                    "hermes",
+                    "full_failure",
+                    reason=f"bad {TOKEN}",
+                    final=f"Bearer {TOKEN}",
+                )
+            ]
+        }
+    ]
+    note = render_note(row, leaky, reference, secrets=[TOKEN])
+    assert TOKEN not in note and "[REDACTED]" in note
+
+
+def test_leaderboard_excludes_not_graded_and_lists_dropped_last():
+    rows = [
+        make_row("a/x/dropped", "dropped", 1, 9),
+        make_row("a/x/ungraded", "not_graded", None, None),
+        make_row("a/x/slow", "kept", 2, 4, gen_tps=10.0),
+        make_row("a/x/fast", "kept", 2, 4, gen_tps=50.0),
+        make_row("a/x/ref", "reference", 5, 5),
+    ]
+    table = render_leaderboard(rows)
+    order = [k for k in ("ref", "fast", "slow", "dropped") if f"a/x/{k}" in table]
+    assert order == ["ref", "fast", "slow", "dropped"]
+    assert "ungraded" not in table
+    assert [r["key"] for r in leaderboard_json(rows)["rows"]] == [
+        "a/x/ref",
+        "a/x/fast",
+        "a/x/slow",
+        "a/x/dropped",
+    ]
+    assert leaderboard_json([]) == {"updated": "", "rows": []}
