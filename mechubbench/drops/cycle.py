@@ -366,6 +366,11 @@ class _Cycle:
             gguf_paths, binary = reference_setup(self.deps.swap_config.read_text())
         except (OSError, KeyError, ValueError, StopIteration, IndexError) as exc:
             raise _Stop(f"cannot read the {REF_MODEL} llama-swap entry: {exc}") from exc
+        try:  # before the arms: a late failure here would cost a full re-run
+            sha256 = [self.deps.sha256(p) for p in gguf_paths]
+            build = self.deps.llama_build(binary)
+        except Exception as exc:  # noqa: BLE001 - reference setup, not a model result
+            raise _Stop(f"cannot identify the {REF_MODEL} setup: {exc}") from exc
         stamp = self._reference_stamp()
         paths = {c: self._path(stamp, REF_KEY, suffix) for c, suffix in ARMS.items()}
         results = {c: _arm_result(self._arm(REF_MODEL, c, p), c)
@@ -379,9 +384,9 @@ class _Cycle:
             variant="35B-A3B",
             gguf_repo=f"{repo.group(1)}/{repo.group(2)}" if repo else "unknown",
             gguf_files=[p.name for p in gguf_paths],
-            sha256=[self.deps.sha256(p) for p in gguf_paths],
+            sha256=sha256,
             quant=quant_of(gguf_paths[0].name) or "unknown",
-            llama_build=self.deps.llama_build(binary),
+            llama_build=build,
             server_version=self.server_version, skills_rev=self.skills_rev,
             pass_mcp=results["hermes"][0], pass_skills=results[SKILLS_ARM][0],
             total=results[SKILLS_ARM][1], speed=None, status="reference",

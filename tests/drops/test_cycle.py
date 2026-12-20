@@ -555,3 +555,16 @@ def test_watch_never_lists_the_reference_family(fakes, clock):
     fakes.candidates = [qwen4, CAND]
     report = run_cycle(clock, fakes.deps, dry_run=True)  # empty ledger: no ref row
     assert REF_KEY not in report.skipped and CAND_KEY in report.skipped
+
+
+def test_reference_hash_and_build_read_before_its_arms_run(fakes, clock):
+    fakes.candidates = []
+
+    def unreadable(path):
+        raise OSError("weights unreadable")
+
+    fakes.deps.sha256 = unreadable
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert "matrix" not in fakes.names()  # nothing spent on arms we cannot record
+    assert any("weights unreadable" in problem for problem in report.problems)
+    assert fakes.names()[-1] == "restore"
