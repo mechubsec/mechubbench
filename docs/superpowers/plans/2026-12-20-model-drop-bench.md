@@ -21,7 +21,7 @@
 - `not_graded` models: weights kept, no public table row, reported in the PR body.
 - Deletes only weights the job downloaded (recorded in the ledger); never `qwen4-35b`.
 - Quiet window: never start or continue model runs between 01:00 and 04:00 local; stop launching new cells at 00:30. Before starting, wait until no `labbot@*` unit is active, llama-swap `/running` is empty, and Ollama `/api/ps` is empty.
-- Lab power: only guests whose tags contain `disposable` and not `protected` (611, 632–635); prior power state restored afterwards.
+- Lab power: only guests whose tags contain `disposable` and not `protected` (611, 624, 632–635); prior power state restored afterwards.
 - Publishing: open PRs only (mechubbench and fastrevmd-lab/mechubsite); never merge, never deploy, never touch guest 910.
 - Every number in a note or table is read from the ledger or a manifest; failure narratives quote manifest fields verbatim.
 - Commit trailers: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.

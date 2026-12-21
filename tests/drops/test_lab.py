@@ -16,7 +16,7 @@ class FakeCluster:
             self.items[vmid] = {
                 "vmid": vmid,
                 "name": f"g{vmid}",
-                "type": "qemu" if vmid == 632 else "lxc",
+                "type": "qemu" if vmid in (624, 632) else "lxc",
                 "node": "pve2" if vmid == 611 else "pve3",
                 "status": "running" if vmid in running else "stopped",
                 "tags": "bench;disposable",
@@ -80,6 +80,7 @@ def test_starts_only_stopped_guests_on_their_own_node():
     assert sorted(cluster.actions()) == sorted(
         [
             ("pve2.mechub.org", ["pct", "start", "611"]),
+            ("pve3.mechub.org", ["qm", "start", "624"]),
             ("pve3.mechub.org", ["qm", "start", "632"]),
             ("pve3.mechub.org", ["pct", "start", "633"]),
             ("pve3.mechub.org", ["pct", "start", "635"]),
@@ -102,7 +103,7 @@ def test_power_up_times_out_when_guest_never_runs():
 
 
 def test_restore_power_stops_only_what_it_started():
-    cluster = FakeCluster(running=(634, 611, 632, 633, 635))
+    cluster = FakeCluster(running=(634, 611, 624, 632, 633, 635))
     prior = {611: "stopped", 632: "running", 633: "stopped", 634: "running"}
     lab.restore_power(prior, cluster)
     assert cluster.actions() == [
@@ -113,7 +114,7 @@ def test_restore_power_stops_only_what_it_started():
 
 def test_restore_power_per_guest_check_and_aggregate_error():
     cluster = FakeCluster(
-        {611: {"tags": "protected"}}, running=(611, 632, 633, 634, 635)
+        {611: {"tags": "protected"}}, running=(611, 624, 632, 633, 634, 635)
     )
     prior = {611: "stopped", 632: "stopped", 633: "stopped"}
     with pytest.raises(LabRefused, match="611"):

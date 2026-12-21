@@ -65,7 +65,7 @@ What the user cares about, in order:
 | Quant | Highest-quality official or unsloth GGUF that fits in memory with at least 64K context. Shown in every row |
 | Comparison | Gate on pass rate in the skills-loaded arm. Speed breaks ties |
 | Publishing | Open PRs automatically. User reviews, merges and deploys the site |
-| Lab power | The job may power the `disposable` bench guests (611, 632–635) on and off by itself, after checking each guest's tags |
+| Lab power | The job may power the `disposable` bench guests (611, 624, 632–635) on and off by itself, after checking each guest's tags |
 | Sharing strix | Nobody else uses llama-swap interactively, but another agent runs LLM jobs on strix from 01:00 to 04:00. The job never runs in that window, checks for other running LLM jobs first, and waits until none are running before starting. A run must finish or pause before 01:00 |
 
 ## Current state (recon, 2026-12-20)
