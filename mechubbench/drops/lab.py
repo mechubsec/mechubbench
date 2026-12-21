@@ -16,7 +16,7 @@ from typing import Callable, Literal
 from mechubbench.guard import check_golden
 from mechubbench.inventory import BenchDevice
 
-BENCH_GUESTS = (611, 632, 633, 634, 635)
+BENCH_GUESTS = (611, 624, 632, 633, 634, 635)  # 624 csrx-host runs bench-csrx
 CLUSTER_HOST = "pve2.mechub.org"
 GUEST_RUNNING_TIMEOUT_S = 300
 MCP_READY_TIMEOUT_S = 600
