@@ -47,6 +47,9 @@ REF_MODEL = "qwen4-35b"
 REF_KEY = row_key("Qwen", "Qwen4", "35B-A3B")
 ARMS = {"hermes": "mcp", "hermes+skills": "skills"}  # client -> manifest suffix
 SKILLS_ARM = "hermes+skills"
+# Security Director manages bench-srx440's policies, so the server refuses to
+# plant this fault there (user call 2026-12-21: skip it for every model).
+UNGRADED_CELLS = {("srx-443-troubleshoot", "bench-srx440")}
 BINARIES = ("${lcpp}", "${lcpp-new}")  # packaged llama.cpp first, then the newer build
 WATCH_DAYS = 60
 
@@ -178,8 +181,15 @@ def reference_setup(config_text: str) -> tuple[list[Path], str]:
 
 
 def _arm_result(manifest: dict, client: str) -> tuple[int, int] | str:
-    """(passes, graded cells) for one arm, or why the arm cannot be graded."""
-    cells = [c for c in manifest.get("results", []) if c.get("client") == client]
+    """(passes, graded cells) for one arm, or why the arm cannot be graded.
+
+    Cells in ``UNGRADED_CELLS`` count for no model, so gating stays fair.
+    """
+    cells = [
+        c for c in manifest.get("results", [])
+        if c.get("client") == client
+        and (c.get("test"), c.get("device")) not in UNGRADED_CELLS
+    ]  # fmt: skip
     infra = sum(1 for c in cells if c.get("verdict") == "infra_error")
     if infra:
         return f"{infra} cell(s) ended in lab/infra errors"
