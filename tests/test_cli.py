@@ -330,3 +330,23 @@ def test_sigterm_handler_raises_system_exit_so_teardown_runs():
     with pytest.raises(SystemExit) as exc_info:
         _exit_on_sigterm(signal.SIGTERM, None)
     assert exc_info.value.code == 128 + signal.SIGTERM
+
+
+def test_matrix_entries_expands_two_arms(monkeypatch, tmp_path):
+    from mechubbench import cli
+
+    (tmp_path / "srx-nat").mkdir()
+    (tmp_path / "srx-nat" / "SKILL.md").write_text("x")
+
+    monkeypatch.setattr(cli, "openai_models", lambda url: ["qwen4-35b", "issd-x"])
+    config = {"hermes": {"base_url": "http://s:8081/v1", "models": "llama-swap",
+                         "skills_dir": str(tmp_path), "skills": ["srx-nat"]}}  # fmt: skip
+    names = [(c, m) for c, m, _ in cli._matrix_entries(config, ["hermes"])]
+    assert names == [("hermes", "qwen4-35b"), ("hermes+skills", "qwen4-35b")]
+
+
+def test_matrix_entries_filters_issd_even_from_explicit_list():
+    from mechubbench import cli
+
+    config = {"hermes": {"base_url": "http://s/v1", "models": ["a", "issd-b"]}}
+    assert [m for _, m, _ in cli._matrix_entries(config, ["hermes"])] == ["a"]

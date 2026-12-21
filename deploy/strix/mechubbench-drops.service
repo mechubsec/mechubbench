@@ -1,0 +1,18 @@
+# Unattended model-drop benchmark on strix (user unit; not installed by the repo).
+# Install: copy both files to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now mechubbench-drops.timer
+[Unit]
+Description=mechubbench model-drop benchmark cycle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/mechubbench
+Environment=PATH=/home/mharman/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/uv run bench drops run --mcp-token-file %h/mechubbench/.env.bench-token --setup-token-file %h/mechubbench/.env.bench-setup-token
+# A cycle can run until the 00:30 pause; never cut it off by time.
+TimeoutStartSec=infinity
+# SIGTERM becomes SystemExit: lab power is restored and manifests saved first.
+KillSignal=SIGTERM
+TimeoutStopSec=15min

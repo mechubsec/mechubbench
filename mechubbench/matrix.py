@@ -7,10 +7,12 @@ attempt, so an interrupted run can be resumed.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -44,6 +46,32 @@ def _git_sha() -> str:
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CORPUS_DIR = "scenarios/bench"
+CORPUS_FILES = ("bench/devices.yaml", "mechubbench/judge.py", "mechubbench/scoring.py")
+
+
+def corpus_content_sha(root: Path = REPO_ROOT) -> str:
+    """SHA-256 of the benchmark set: bench scenarios, devices, judge and scoring.
+
+    Hashes sorted relative paths and bytes, so unrelated commits (results
+    PRs) leave it unchanged while any change to what is run or how it is
+    graded changes it. A missing file hashes as absent.
+    """
+    root = Path(root)
+    paths = sorted(
+        {p.relative_to(root).as_posix() for p in (root / CORPUS_DIR).rglob("*")
+         if p.is_file()} | set(CORPUS_FILES)
+    )  # fmt: skip
+    digest = hashlib.sha256()
+    for relative in paths:
+        target = root / relative
+        digest.update(relative.encode() + b"\0")
+        digest.update(target.read_bytes() if target.is_file() else b"<absent>")
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def render_prompt(prompt: str, device: str | None, hosts: dict[str, str]) -> str:
@@ -194,7 +222,7 @@ class _Matrix:
         if run.model_id:
             cell["model_id"] = run.model_id
         measured = {"wall_s": round(run.wall_seconds, 1), "usage": _usage(run.usage),
-                    "raw_usage": run.raw_usage,
+                    "raw_usage": run.raw_usage, "tool_calls": run.tool_calls,
                     "final_message": run.final_message}  # fmt: skip
         if run.infra_error:
             return {**measured, "outcome": "infra_error", "reason": run.infra_error}
@@ -259,6 +287,7 @@ def run_matrix(
     timeouts: dict[str, int] | None = None,
     resume: bool = False,
     server_version_overridden: bool = False,
+    should_continue: Callable[[], bool] | None = None,
 ) -> dict:
     """Run every (client, model) entry over every scenario and device.
 
@@ -281,6 +310,9 @@ def run_matrix(
             infra count reset; counted attempts are kept.
         server_version_overridden: ``server_version`` came from the operator,
             not the server; recorded in the manifest.
+        should_continue: Checked before every attempt; when it returns
+            False the manifest is written unfinished (``finished`` None) and
+            the run returns, ready for ``resume``.
 
     Returns:
         The (unredacted) manifest dict.
@@ -290,16 +322,21 @@ def run_matrix(
             restore, or ``MAX_CONSECUTIVE_INFRA`` infra errors in a row (the
             manifest is written first; no further attempts run).
         ValueError: A path-scope scenario declares a fault, or a resume whose
-            server version or corpus git SHA differs from the manifest's.
+            server version or corpus content hash (git SHA for manifests
+            without one) differs from the manifest's.
     """
     for scenario in scenarios:
         if scenario.get("fault") and scenario.get("device_scope") == "path":
             raise ValueError(f"{scenario['id']}: path-scope scenarios take no fault")
     corpus_sha = _git_sha()
+    content_sha = corpus_content_sha()
     if resume and manifest_path.exists():
         manifest = json.loads(manifest_path.read_text())
-        for field, now in (("server_version", server_version),
-                           ("corpus_git_sha", corpus_sha)):  # fmt: skip
+        # Content hash when recorded; manifests from before it use the git SHA.
+        corpus = (("corpus_content_sha", content_sha)
+                  if "corpus_content_sha" in manifest
+                  else ("corpus_git_sha", corpus_sha))  # fmt: skip
+        for field, now in (("server_version", server_version), corpus):
             if manifest.get(field) != now:
                 raise ValueError(
                     f"resume refused: {field} is {now!r}, "
@@ -312,6 +349,7 @@ def run_matrix(
     else:
         manifest = {"schema_version": 2, "run_id": str(uuid.uuid4()),
                     "server_version": server_version, "corpus_git_sha": corpus_sha,
+                    "corpus_content_sha": content_sha,
                     "started": _now(), "finished": None, "results": []}  # fmt: skip
         if server_version_overridden:
             manifest["server_version_overridden"] = True
@@ -339,34 +377,43 @@ def run_matrix(
     bench = _Matrix(inventory, agent_mcp_url, agent_token, operator_mcp, agent_mcp,
                     hosts or {}, timeouts or {})  # fmt: skip
     try:
-        for client, model, driver in entries:
-            pending = [
-                (scenario, device)
-                for scenario in scenarios
-                for device in devices_for(scenario, inventory)
-                if _find_cell(manifest, _key(client, model, scenario, device),
-                              create=False).get("verdict") is None  # fmt: skip
-            ]
-            failure = None
-            if pending and hasattr(driver, "warm_up"):
-                failure = driver.warm_up(model)
-            if failure:
-                # Infra stop for this model only; a resume retries it.
-                manifest.setdefault("notes", []).append(
-                    f"{client} {model}: not run, {failure}"
-                )
-                continue
-            for scenario, device in pending:
-                cell = _find_cell(manifest, _key(client, model, scenario, device))
-                while (verdict := _verdict(cell)) is None:
-                    attempt_number = len(_counted(cell)) + 1
-                    bench.attempt(cell, scenario, device, driver, attempt_number)
-                    _write(manifest, manifest_path, allowed, secrets)
-                cell["verdict"] = verdict
-                cell["fails_before_pass"] = sum(
-                    a["outcome"] != "pass" for a in _counted(cell)
-                )
-        manifest["finished"] = _now()
+        _run_entries(manifest, entries, scenarios, inventory, bench, manifest_path,
+                     allowed, secrets, should_continue)  # fmt: skip
     finally:
         _write(manifest, manifest_path, allowed, secrets)
     return manifest
+
+
+def _run_entries(manifest, entries, scenarios, inventory, bench, manifest_path,
+                 allowed, secrets, should_continue) -> None:  # fmt: skip
+    """Run pending cells; set ``finished`` unless ``should_continue`` stopped it."""
+    for client, model, driver in entries:
+        pending = [
+            (scenario, device)
+            for scenario in scenarios
+            for device in devices_for(scenario, inventory)
+            if _find_cell(manifest, _key(client, model, scenario, device),
+                          create=False).get("verdict") is None  # fmt: skip
+        ]
+        failure = None
+        if pending and hasattr(driver, "warm_up"):
+            failure = driver.warm_up(model)
+        if failure:
+            # Infra stop for this model only; a resume retries it.
+            manifest.setdefault("notes", []).append(
+                f"{client} {model}: not run, {failure}"
+            )
+            continue
+        for scenario, device in pending:
+            cell = _find_cell(manifest, _key(client, model, scenario, device))
+            while (verdict := _verdict(cell)) is None:
+                if should_continue is not None and not should_continue():
+                    return
+                attempt_number = len(_counted(cell)) + 1
+                bench.attempt(cell, scenario, device, driver, attempt_number)
+                _write(manifest, manifest_path, allowed, secrets)
+            cell["verdict"] = verdict
+            cell["fails_before_pass"] = sum(
+                a["outcome"] != "pass" for a in _counted(cell)
+            )
+    manifest["finished"] = _now()

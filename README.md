@@ -48,7 +48,7 @@ bench lint scenarios/
 
 ## Headless client matrix (Junos bench lab)
 
-`bench matrix` runs real AI clients (Claude Code, Codex, Hermes over Ollama)
+`bench matrix` runs real AI clients (Claude Code, Codex, Hermes over llama-swap)
 against a bench-only Junos MCP server and judges each attempt by script: the
 final answer's keywords, device state through `device_checks`, and whether a
 `commit confirmed` happened. Every attempt runs between a baseline capture and

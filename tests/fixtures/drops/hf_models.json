@@ -1,0 +1,117 @@
+{
+ "Qwen": [
+  {
+   "id": "Qwen/Qwen4-35B-A3B",
+   "createdAt": "2026-12-10T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen4-8B",
+   "createdAt": "2026-12-10T01:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen4-35B-A3B-Base",
+   "createdAt": "2026-12-10T02:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen3-30B-A3B",
+   "createdAt": "2026-11-01T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen4-Embedding-0.6B",
+   "createdAt": "2026-12-11T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen4-35B-A3B-abliterated",
+   "createdAt": "2026-12-12T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Zeta-70B-abliterated",
+   "createdAt": "2026-12-12T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Omega-90B-Base",
+   "createdAt": "2026-12-12T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen4-Reranker-4B",
+   "createdAt": "2026-12-12T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  }
+ ],
+ "google": [
+  {
+   "id": "google/gemma-5-27b-it",
+   "createdAt": "2026-12-15T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "x/Qwen4-35B-A3B-abliterated-GGUF",
+   "createdAt": "2026-12-16T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  }
+ ],
+ "mistralai": [
+  {
+   "id": "mistralai/Mistral-Next-123B-Instruct",
+   "createdAt": "2026-12-14T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  }
+ ],
+ "openai": [
+  {
+   "id": "openai/gpt-oss-120b",
+   "createdAt": "2026-12-13T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  }
+ ],
+ "deepseek-ai": [
+  {
+   "id": "deepseek-ai/Big-400B",
+   "createdAt": "2026-12-05T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  },
+  {
+   "id": "deepseek-ai/Big-30B",
+   "createdAt": "2026-12-05T00:00:00.000Z",
+   "tags": [
+    "gguf"
+   ]
+  }
+ ]
+}

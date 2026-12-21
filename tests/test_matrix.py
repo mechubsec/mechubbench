@@ -116,6 +116,7 @@ def test_pass_first_try(tmp_path, monkeypatch):
             "usage": {"input": 100, "output": 20, "cache_read": None,
                        "cache_write": None},
             "raw_usage": None,
+            "tool_calls": [],
             "final_message": "pass",
             "commits": {"bench-srx440": []},
         }
@@ -278,13 +279,15 @@ def test_manifest_redacted_and_has_no_token(tmp_path, monkeypatch):
 def test_cli_matrix_wires_tokens_version_and_hermes(tmp_path, monkeypatch):
     from mechubbench import cli
 
+    (tmp_path / "skills" / "srx-nat").mkdir(parents=True)
+    (tmp_path / "skills" / "srx-nat" / "SKILL.md").write_text("x")
     (tmp_path / "agent").write_text(TOKEN + "\n")
     (tmp_path / "operator").write_text("operator-secret\n")
     (tmp_path / "golden.json").write_text("{}")
     (tmp_path / "clients.yaml").write_text(
         "codex: {model: gpt-6.2-astra, timeout_s: 60}\n"
-        "hermes: {models: ollama, exclude: [gemma4], ollama_url: 'http://o:11434',"
-        " timeout_s: 90}\n"
+        f"hermes: {{models: llama-swap, exclude: [gemma4], base_url: 'http://o:8081/v1',"
+        f" timeout_s: 90, skills_dir: {tmp_path / 'skills'}, skills: [srx-nat]}}\n"
     )
     scenario = tmp_path / "s.yaml"
     scenario.write_text("id: read-explain\nprompt: hi\n")
@@ -308,8 +311,8 @@ def test_cli_matrix_wires_tokens_version_and_hermes(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cli.runner, "MCPClient", FakeOperator)
     monkeypatch.setattr(
-        cli, "ollama_models",
-        lambda url: ["qwen3:32b", "nomic-embed-text:latest", "gemma4", "glm"],
+        cli, "openai_models",
+        lambda url: ["qwen3:32b", "issd-x", "gemma4", "glm"],
     )  # fmt: skip
     monkeypatch.setattr(cli.matrix, "run_matrix", fake_run_matrix)
     args = cli.build_parser().parse_args([
@@ -325,10 +328,11 @@ def test_cli_matrix_wires_tokens_version_and_hermes(tmp_path, monkeypatch):
     assert args.func(args) == 0
     assert seen == {
         "entries": [("codex", "gpt-6.2-astra"), ("hermes", "qwen3:32b"),
-                    ("hermes", "glm")],
+                    ("hermes", "glm"), ("hermes+skills", "qwen3:32b"),
+                    ("hermes+skills", "glm")],
         "token": TOKEN,
         "version": "2.8.1",
-        "timeouts": {"codex": 60, "hermes": 90},
+        "timeouts": {"codex": 60, "hermes": 90, "hermes+skills": 90},
         "overridden": False,
     }  # fmt: skip
 
@@ -520,10 +524,46 @@ def test_resume_refuses_changed_server_or_corpus(tmp_path, monkeypatch):
                           "http://bench/mcp", TOKEN, object(), path, "2.9.0", {},
                           resume=True, agent_mcp="a")  # fmt: skip
     manifest = json.loads(path.read_text())
+    manifest["corpus_content_sha"] = "0" * 64
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="corpus_content_sha"):
+        _matrix(tmp_path, FakeDriver([]), resume=True)
+    # A manifest from before the content hash falls back to the git SHA.
+    del manifest["corpus_content_sha"]
     manifest["corpus_git_sha"] = "0" * 40
     path.write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="corpus_git_sha"):
         _matrix(tmp_path, FakeDriver([]), resume=True)
+
+
+def test_resume_survives_head_change_with_same_content(tmp_path, monkeypatch):
+    Lab(monkeypatch)
+    second = {"id": "flow-trace", "prompt": "trace"}
+    answers = iter([True, False])
+    _matrix(tmp_path, FakeDriver(["pass"]), scenarios=[SCENARIO, second],
+            should_continue=lambda: next(answers))  # fmt: skip
+    monkeypatch.setattr(matrix, "_git_sha", lambda: "f" * 40)  # results PR pulled
+    resumed = _matrix(tmp_path, FakeDriver(["pass"]), scenarios=[SCENARIO, second],
+                      resume=True)  # fmt: skip
+    assert resumed["finished"] is not None
+
+
+def test_corpus_content_sha_tracks_benchmark_files_only(tmp_path):
+    for name in matrix.CORPUS_FILES:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(name)
+    (tmp_path / "scenarios" / "bench").mkdir(parents=True)
+    (tmp_path / "scenarios" / "bench" / "a.yaml").write_text("id: a")
+    first = matrix.corpus_content_sha(tmp_path)
+    (tmp_path / "README.md").write_text("unrelated")
+    (tmp_path / "results").mkdir()
+    (tmp_path / "results" / "x.json").write_text("{}")
+    assert matrix.corpus_content_sha(tmp_path) == first
+    (tmp_path / "scenarios" / "bench" / "a.yaml").write_text("id: b")
+    assert matrix.corpus_content_sha(tmp_path) != first
+    (tmp_path / "scenarios" / "bench" / "a.yaml").write_text("id: a")
+    (tmp_path / "mechubbench" / "judge.py").write_text("changed")
+    assert matrix.corpus_content_sha(tmp_path) != first
 
 
 def test_server_version_override_and_limits_recorded(tmp_path, monkeypatch):
@@ -552,7 +592,7 @@ def test_warm_up_once_per_model_and_failure_skips_model(tmp_path, monkeypatch):
             self.warmed.append(model)
             return self.failure
 
-    cold = Warming([], failure="Ollama warm-up of m1 failed: refused")
+    cold = Warming([], failure="warm-up of m1 failed: refused")
     warm = Warming(["pass", "pass"])
     manifest = matrix.run_matrix(
         [SCENARIO, second], [("hermes", "m1", cold), ("hermes", "m2", warm)],
@@ -563,7 +603,7 @@ def test_warm_up_once_per_model_and_failure_skips_model(tmp_path, monkeypatch):
     assert warm.warmed == ["m2"] and len(warm.calls) == 2
     assert {c["model"] for c in manifest["results"]} == {"m2"}
     assert manifest["notes"] == [
-        "hermes m1: not run, Ollama warm-up of m1 failed: refused"
+        "hermes m1: not run, warm-up of m1 failed: refused"
     ]
 
 
@@ -590,3 +630,20 @@ def test_bare_tokens_scrubbed_from_every_stored_string(tmp_path, monkeypatch):
     assert TOKEN not in text and operator_token not in text
     attempt = _cell(json.loads(text))["attempts"][0]
     assert attempt["final_message"].startswith("I used [REDACTED] as the header")
+
+
+def test_should_continue_stops_before_next_attempt_and_resumes(tmp_path, monkeypatch):
+    Lab(monkeypatch)
+    second = {"id": "flow-trace", "prompt": "trace"}
+    answers = iter([True, False])
+    driver = FakeDriver(["pass"])
+    paused = _matrix(tmp_path, driver, scenarios=[SCENARIO, second],
+                     should_continue=lambda: next(answers))  # fmt: skip
+    assert paused["finished"] is None
+    assert len(driver.calls) == 1
+    on_disk = json.loads((tmp_path / "run.json").read_text())
+    assert on_disk["finished"] is None
+    resumed = _matrix(tmp_path, FakeDriver(["pass"]), scenarios=[SCENARIO, second],
+                      resume=True, should_continue=lambda: True)  # fmt: skip
+    assert resumed["finished"] is not None
+    assert [c["verdict"] for c in resumed["results"]] == ["pass", "pass"]

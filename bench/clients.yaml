@@ -2,7 +2,11 @@ claude-code: {model: claude-opus-5-5, timeout_s: 900}
 codex: {model: gpt-6-astra, timeout_s: 900}
 # Dropped 2026-11-28 after full failures on several tests in both runs.
 hermes:
-  models: ollama
-  exclude: ["glm-4.7-flash:latest", "gpt-oss:120b"]
-  ollama_url: "http://strix.mechub.org:11434"
+  base_url: "http://strix.mechub.org:8081/v1"
+  models: llama-swap
+  exclude: []
+  skills_dir: "~/fwskillsshare/skills"
+  skills: [srx-nat, srx-policy, srx-ipsec-hub-spoke, srx-autovpn-full-tunnel,
+           srx-advpn, srx-mnha, srx-chassis-cluster-proxmox, srx-syslog-logging,
+           srx-initial-setup]
   timeout_s: 1800

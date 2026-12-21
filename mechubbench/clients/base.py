@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
@@ -42,6 +42,7 @@ class ClientRun:
     timed_out: bool
     raw_usage: dict | None = None  # client's own usage fields, token-safe keys
     model_failure: str | None = None  # model-side stop (turn cap): a fail
+    tool_calls: list[dict] = field(default_factory=list)  # {"name", "input"}
 
 
 @dataclass
@@ -53,6 +54,7 @@ class Parsed:
     model_id: str | None
     raw_usage: dict | None = None
     model_failure: str | None = None
+    tool_calls: list[dict] = field(default_factory=list)
 
 
 class Driver(Protocol):
@@ -237,6 +239,7 @@ def execute(
             infra_error=None,
             timed_out=True,
             raw_usage=token_safe(parsed.raw_usage),
+            tool_calls=parsed.tool_calls,
         )
     wall_seconds = time.monotonic() - started
     stdout, stderr = _text(completed.stdout), _text(completed.stderr)
@@ -259,6 +262,7 @@ def execute(
         timed_out=False,
         raw_usage=token_safe(parsed.raw_usage),
         model_failure=None if infra_error else parsed.model_failure,
+        tool_calls=parsed.tool_calls,
     )
 
 
