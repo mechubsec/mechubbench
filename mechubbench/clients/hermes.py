@@ -39,7 +39,9 @@ def parse_hermes(stdout: str, usage_file: Path | None) -> Parsed:
     Counts come from ``usage_file`` when it exists, else the stream's result
     event. A result carrying an ``error`` (provider/API) has no usage. A
     non-zero ``exit_code`` without one is the ``--max-turns`` cap (captured
-    live, fixture ``hermes_max_turns.jsonl``): a model failure.
+    live, fixture ``hermes_max_turns.jsonl``): a model failure. A result with
+    no input or output tokens means the model never ran (worker or provider
+    setup failed, fixture ``hermes_no_worker.jsonl``): no usage, so infra.
     """
     events = json_lines(stdout)
     tool_calls = [
@@ -69,7 +71,7 @@ def parse_hermes(stdout: str, usage_file: Path | None) -> Parsed:
         tokens = result.get("tokens") or {}
         counts = [tokens.get(key) for key in ("input", "output", "cache_read")]
         counts.append(tokens.get("cache_write"))
-    if counts[0] is None:
+    if counts[0] is None or not (counts[0] or counts[1]):
         return Parsed(final, None, model_id, raw, tool_calls=tool_calls)
     return Parsed(final, AttemptUsage(*counts), model_id, raw, cap, tool_calls)
 
@@ -142,7 +144,9 @@ class HermesDriver:
             argv = [
                 "hermes", "chat", "-q", prompt, "--oneshot",
                 "--format", "stream-json",
-                "--ignore-user-config", "--ignore-rules",
+                # No --ignore-user-config: Hermes 1.0.6 then skips the home's
+                # config.yaml (the bench provider); the home is a fresh temp dir.
+                "--ignore-rules",
                 "-m", model,
                 "--provider", PROVIDER,
                 "--max-turns", str(MAX_TURNS),

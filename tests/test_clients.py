@@ -440,6 +440,20 @@ def test_hermes_turn_cap_is_model_failure_not_infra(tmp_path):
     assert runner.argv[runner.argv.index("--max-turns") + 1] == "30"
 
 
+def test_hermes_zero_token_exit_is_infra_not_turn_cap(tmp_path):
+    """Captured live on strix (Hermes 1.0.6): the worker never started."""
+    runner = FakeRunner(fixture("hermes_no_worker.jsonl"), returncode=1)
+    driver = HermesDriver("http://llama:8081/v1", tmp_root=tmp_path, runner=runner)
+    run = driver.run("hi", "qwen4-35b", "http://mcp", "t", 60)
+    assert run.infra_error and run.model_failure is None and run.usage is None
+
+
+def test_hermes_reads_its_home_config(tmp_path, fake_runner):
+    driver = HermesDriver("http://llama:8081/v1", tmp_root=tmp_path, runner=fake_runner)
+    driver.run("hi", "qwen4-35b", "http://mcp", "t", 60)
+    assert "--ignore-user-config" not in fake_runner.argv
+
+
 def test_exit_zero_with_usage_and_empty_final_is_judged(tmp_path):
     turn = {"type": "turn.completed", "usage": {"input_tokens": 5, "output_tokens": 1}}
     run = codex_driver(tmp_path, FakeRunner(json.dumps(turn))).run(
