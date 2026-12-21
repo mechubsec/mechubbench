@@ -19,6 +19,7 @@ from mechubbench.clients.base import (
     execute,
     isolated_home,
     json_lines,
+    kill_by_env,
     run_in_group,
 )
 
@@ -165,4 +166,6 @@ class HermesDriver:
                 lambda stdout: parse_hermes(stdout, None),
             )
         finally:
+            # The managed worker runs in its own session; the group kill misses it.
+            kill_by_env("HERMES_HOME", str(home))
             shutil.rmtree(home, ignore_errors=True)

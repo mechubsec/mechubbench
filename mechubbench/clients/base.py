@@ -153,6 +153,21 @@ def run_in_group(argv: list[str], **kwargs) -> subprocess.CompletedProcess:
         return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
+def kill_by_env(name: str, value: str) -> None:
+    """SIGKILL this user's processes whose environment has ``name=value``.
+
+    Catches children that opened their own session (Hermes's managed
+    worker), which a process-group kill misses. Linux ``/proc`` only.
+    """
+    marker = f"{name}={value}".encode()
+    for environ in Path("/proc").glob("[0-9]*/environ"):
+        try:
+            if marker in environ.read_bytes().split(b"\0"):
+                os.kill(int(environ.parent.name), signal.SIGKILL)
+        except (OSError, ValueError):
+            continue  # gone, or another user's process
+
+
 def _kill_group(process: subprocess.Popen) -> None:
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:

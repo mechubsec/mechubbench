@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -12,7 +13,7 @@ import httpx
 import pytest
 
 from mechubbench.clients import claude_code
-from mechubbench.clients.base import run_in_group, write_back
+from mechubbench.clients.base import kill_by_env, run_in_group, write_back
 from mechubbench.clients.claude_code import ClaudeCodeDriver, parse_claude
 from mechubbench.clients.codex import CodexDriver, isolated_catalog, parse_codex
 from mechubbench.clients.hermes import HermesDriver, openai_models, parse_hermes
@@ -424,6 +425,21 @@ def test_run_in_group_kills_leftovers_after_normal_exit():
     time.sleep(0.2)
     assert done.returncode == 0
     assert live_group_members(group) == []
+
+
+def test_kill_by_env_reaches_processes_in_their_own_session(tmp_path):
+    """Hermes's managed worker calls setsid, so the group kill misses it."""
+    marker = str(tmp_path)
+    worker = subprocess.Popen(
+        ["sleep", "60"], env={"HERMES_HOME": marker}, start_new_session=True
+    )
+    bystander = subprocess.Popen(["sleep", "60"], env={"HERMES_HOME": marker + "x"})
+    time.sleep(0.2)
+    kill_by_env("HERMES_HOME", marker)
+    assert worker.wait(timeout=5) == -signal.SIGKILL
+    assert bystander.poll() is None
+    bystander.kill()
+    bystander.wait()
 
 
 def live_group_members(group: int) -> list[int]:
