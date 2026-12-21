@@ -634,13 +634,18 @@ class _Cycle:
         row.downloaded_paths = kept
 
     def publish(self) -> None:
-        """Render notes for changed published rows and open PRs (never merges)."""
+        """Render notes for every published row and open PRs (never merges).
+
+        Every note is rewritten (rendering is deterministic, so unchanged notes
+        add no diff), so a note lost to a failed render or a closed PR comes back
+        and the leaderboard never links to a missing file.
+        """
         if not self.changed:
             return
         reference = self._row(REF_KEY)
         notes = {}
-        for key in self.changed:
-            row = self._row(key)
+        for row in self.rows:
+            key = row.key
             if row.status not in PUBLISHED or reference is None:
                 continue
             manifests = [_load(path) for path in row.manifests]

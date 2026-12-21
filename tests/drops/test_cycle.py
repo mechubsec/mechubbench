@@ -513,6 +513,16 @@ def test_publish_skips_note_with_missing_manifest(fakes, clock):
     assert any("manifest" in problem for problem in report.problems)
 
 
+def test_publish_rewrites_notes_for_unchanged_published_rows(fakes, clock):
+    _seed_reference(fakes)
+    report = cycle.CycleReport()
+    run = cycle._Cycle(clock, fakes.deps, report)
+    run.changed = ["some/other-row"]  # the reference itself did not change
+    run.publish()
+    [(name, keys, noted, skipped)] = [e for e in fakes.events if e[0] == "open_prs"]
+    assert noted == [REF_KEY]
+
+
 def test_candidate_without_fits_call_is_picked(fakes, clock):
     _seed_reference(fakes)
     fakes.deps.find_candidates = lambda since, known, fits, problems: [CAND]

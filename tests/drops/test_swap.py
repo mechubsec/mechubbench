@@ -14,6 +14,7 @@ from mechubbench.drops.swap import (
     llama_build,
     remove_entry,
     swap_id,
+    unload_models,
 )
 from mechubbench.drops.watch import Candidate
 
@@ -232,3 +233,27 @@ def test_apply_config_writes_atomically_in_the_same_dir(tmp_path, monkeypatch):
     assert (tmp_path / "config.yaml.bak").read_text() == "old"
     names = sorted(p.name for p in tmp_path.iterdir())
     assert names == ["config.yaml", "config.yaml.bak"]
+
+
+class _UnloadHttp:
+    """Records GETs; ``/running`` answers with the given models."""
+
+    def __init__(self, running):
+        self.urls = []
+        self.running = running
+
+    def get(self, url, timeout):
+        self.urls.append(url)
+        payload = {"running": [{"model": name} for name in self.running]}
+        return httpx.Response(200, json=payload, request=httpx.Request("GET", url))
+
+
+def test_unload_models_checks_nothing_is_running():
+    http = _UnloadHttp([])
+    unload_models("http://strix:8081/", http=http)
+    assert http.urls == ["http://strix:8081/unload", "http://strix:8081/running"]
+
+
+def test_unload_models_raises_when_a_model_stays_loaded():
+    with pytest.raises(RuntimeError, match="drop-glm"):
+        unload_models("http://strix:8081", http=_UnloadHttp(["drop-glm"]))
