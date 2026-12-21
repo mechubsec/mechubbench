@@ -216,3 +216,23 @@ def test_note_uses_reference_counts_stored_at_gate_time(manifests, reference):
     note = render_note(row, manifests, reference, secrets=[])  # reference: 5/5
     assert "- MCP-only: 3/5 (reference r/ref/v: 2/5)" in note
     assert "- Skills: 4/5 (reference r/ref/v: 3/5)" in note
+
+
+def test_results_table_has_build_note_and_raw_results_links():
+    row = make_row()
+    row.manifests = ["/runs/2026-12-20-q-f-v-mcp.json",
+                     "/runs/2026-12-20-q-f-v-skills.json"]  # fmt: skip
+    table = render_leaderboard([row])
+    header = table.splitlines()[0]
+    assert "| llama.cpp build |" in header and header.endswith("| Raw results |")
+    line = table.splitlines()[2]
+    assert line.startswith("| [q/f/v](notes/2026-12-20-q-f-v.md) |")
+    assert "| b7001 |" in line
+    assert ("[2026-12-20-q-f-v-mcp.json](manifests/2026-12-20-q-f-v-mcp.json) "
+            "[2026-12-20-q-f-v-skills.json](manifests/2026-12-20-q-f-v-skills.json)"
+            ) in line  # fmt: skip
+    [site_row] = leaderboard_json([row])["rows"]
+    assert site_row["llama_build"] == "b7001"
+    assert site_row["manifests"] == [
+        "2026-12-20-q-f-v-mcp.json", "2026-12-20-q-f-v-skills.json",
+    ]  # fmt: skip

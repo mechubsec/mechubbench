@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from itertools import zip_longest
+from pathlib import Path
 
 from mechubbench.drops.ledger import Row
 from mechubbench.matrix import _scrub
@@ -45,18 +46,35 @@ def _ranked(rows: list[Row]) -> list[Row]:
     return top + sorted((r for r in rows if r.status == "dropped"), key=order)
 
 
+def note_name(key: str, date: str) -> str:
+    """File name of a row's note under ``results/drops/notes/``."""
+    return f"{date}-{key.replace('/', '-')}.md"
+
+
+def _manifest_names(row: Row) -> list[str]:
+    """Published raw-result file names (``results/drops/manifests/``)."""
+    return [Path(manifest).name for manifest in row.manifests]
+
+
 def render_leaderboard(rows: list[Row]) -> str:
-    """Markdown leaderboard; ``not_graded`` and ``pending`` rows are excluded."""
+    """Markdown leaderboard; ``not_graded`` and ``pending`` rows are excluded.
+
+    Links are relative to ``results/drops/``: the model to its note, and the
+    raw results to the manifests its numbers come from.
+    """
     lines = [
-        "| Model | Quant | MCP-only | Skills | Gen tok/s | Prompt tok/s "
-        "| Status | Date |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Model | Quant | llama.cpp build | MCP-only | Skills | Gen tok/s "
+        "| Prompt tok/s | Status | Date | Raw results |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in _ranked(rows):
+        raw = " ".join(f"[{name}](manifests/{name})" for name in _manifest_names(row))
         lines.append(
-            f"| {row.key} | {row.quant} | {_passes(row, 'pass_mcp')} "
+            f"| [{row.key}](notes/{note_name(row.key, row.date)}) | {row.quant} "
+            f"| {row.llama_build} | {_passes(row, 'pass_mcp')} "
             f"| {_passes(row, 'pass_skills')} | {_speed(row, 'gen_tps')} "
-            f"| {_speed(row, 'prompt_tps')} | {row.status} | {row.date} |"
+            f"| {_speed(row, 'prompt_tps')} | {row.status} | {row.date} "
+            f"| {raw or 'n/a'} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -81,6 +99,7 @@ def leaderboard_json(rows: list[Row]) -> dict:
                 "server_version": r.server_version,
                 "skills_rev": r.skills_rev,
                 "llama_build": r.llama_build,
+                "manifests": _manifest_names(r),
             }
             for r in ranked
         ],

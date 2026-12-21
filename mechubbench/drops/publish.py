@@ -12,7 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from mechubbench.drops.ledger import PUBLISHED, Row
-from mechubbench.drops.notes import leaderboard_json, render_leaderboard
+from mechubbench.drops.notes import leaderboard_json, note_name, render_leaderboard
 from mechubbench.matrix import _scrub
 
 Runner = Callable[[list[str], Path], str]
@@ -71,7 +71,7 @@ def _write_bench(repo: Path, rows: list[Row], notes: dict[str, str],
     written = []
     dates = {row.key: row.date for row in rows}
     for key, note in notes.items():
-        name = f"notes/{dates[key]}-{key.replace('/', '-')}.md"
+        name = f"notes/{note_name(key, dates[key])}"
         (drops / name).write_text(note)
         written.append(name)
     (drops / "LEADERBOARD.md").write_text(render_leaderboard(rows))
