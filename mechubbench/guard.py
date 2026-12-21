@@ -198,8 +198,13 @@ def _rollback_to_baseline(mcp, baseline: Baseline) -> None:
         _rollback(mcp, device, versions_back)
     except MCPError as exc:
         # The server refuses a rollback inside a direct commit-confirmed
-        # window; close it, then roll back past the confirming commit too.
-        if "commit_confirmed_active" not in str(exc):
+        # window (3.2.2 allows only rollback 1, as a validation error);
+        # close it, then roll back past the confirming commit too.
+        message = str(exc)
+        if not (
+            "commit_confirmed_active" in message
+            or "commit confirmed pending" in message
+        ):
             raise
         mcp.call_tool("confirm_commit", {"device": device})
         _rollback(mcp, device, len(commits_since(mcp, baseline)))

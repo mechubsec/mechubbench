@@ -61,6 +61,7 @@ class FakeMCP:
         self.devices = devices
         self.change_sets = change_sets or []  # dicts as list_junos_change_sets
         self.can_confirm = True
+        self.rollback_1_aborts_window = False  # rust-junosmcp 3.2.2 behaviour
         self.calls = []
 
     def names(self, tool):
@@ -79,7 +80,14 @@ class FakeMCP:
             assert truncate is False
             return device.show_system_commit()
         if tool_name == "rollback_config":
-            if device.confirm_pending:
+            if device.confirm_pending and self.rollback_1_aborts_window:
+                if arguments["version"] != 1:
+                    raise MCPError(
+                        "Tool execution failed: validation error: router "
+                        f"'{_device_of(arguments)}' has a commit confirmed pending: "
+                        "rollback_config may only use version 1"
+                    )
+            elif device.confirm_pending:
                 # rust-junosmcp 2.8.1 refuses a rollback inside an open window.
                 raise MCPError(
                     "Tool execution failed: active commit-confirmed window "
@@ -170,6 +178,19 @@ def test_restore_with_pending_confirmed():
     # The refused attempt (1 back), then the retry past the confirming commit.
     assert [args["version"] for args in rollbacks] == [1, 2]
     assert not device.confirm_pending
+    assert device.config == "base"
+
+
+def test_restore_two_confirmed_commits_on_322():
+    """Seen live 2026-12-21 on bench-csrx: 3.2.2 allows only rollback 1 in a window."""
+    device, mcp, baseline = _setup()
+    mcp.rollback_1_aborts_window = True
+    device.confirmed_commit("first")
+    device.confirmed_commit("second")
+    restore(mcp, baseline)
+    assert mcp.names("confirm_commit") == ["confirm_commit"]
+    rollbacks = [args for name, args in mcp.calls if name == "rollback_config"]
+    assert [args["version"] for args in rollbacks] == [2, 3]
     assert device.config == "base"
 
 
