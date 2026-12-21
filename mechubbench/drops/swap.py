@@ -165,8 +165,15 @@ def unload_models(base_url: str = SWAP_URL, http=httpx) -> None:
 
     Raises:
         httpx.HTTPError: llama-swap did not answer or refused.
+        RuntimeError: ``GET /running`` still lists a model after the unload.
     """
-    http.get(f"{base_url.rstrip('/')}/unload", timeout=60).raise_for_status()
+    base = base_url.rstrip("/")
+    http.get(f"{base}/unload", timeout=60).raise_for_status()
+    response = http.get(f"{base}/running", timeout=30)
+    response.raise_for_status()
+    still = [entry.get("model", "?") for entry in response.json().get("running", [])]
+    if still:
+        raise RuntimeError(f"still loaded after /unload: {', '.join(still)}")
 
 
 def llama_build(binary: str, run: Callable[[list[str]], str] | None = None) -> str:
