@@ -170,3 +170,12 @@ def test_non_chat_modalities_rejected_by_name():
     rejected = ("VL", "Image", "TTS", "ASR", "Vision", "OCR", "diffusion")
     assert not [c.source_repo for c in found
                 if any(word in c.source_repo for word in rejected)]  # fmt: skip
+
+
+def test_medgemma_rejected_by_name():
+    names = ("medgemma-2-26b-a4b-it", "medgemma-2-e4b-it")
+    models = [{"id": f"google/{name}", "createdAt": DAY} for name in names]
+    medgemma = {"google": models}
+    hf = make_hf(extra_models=medgemma, extra_trees=_trees_for(medgemma))
+    found = find_candidates("2026-12-01", set(), hf)
+    assert not [c for c in found if "medgemma" in c.source_repo.lower()]

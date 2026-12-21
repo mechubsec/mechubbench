@@ -24,7 +24,10 @@ NON_CHAT_WORDS = ("embed", "rerank", "vision", "image", "diffusion")
 # Short modality tokens only count as whole name parts (Qwen4-VL-32B, *-TTS, *-OCR).
 _NON_CHAT_TOKEN = re.compile(r"(?<![a-z0-9])(vl|tts|asr|ocr)(?![a-z0-9])")
 DEFAULT_VARIANT = "default"  # a release whose name has no size token
-REJECT_WORDS = ("abliterat", "uncensor", "heretic", "merge", "distill", "finetune")
+# medgemma: a medical fine-tune, not a major general drop (user call 2026-12-20).
+REJECT_WORDS = (
+    "abliterat", "uncensor", "heretic", "merge", "distill", "finetune", "medgemma",
+)
 HF_BASE = "https://huggingface.co"
 
 # e.g. 35B-A3B, 120b, 27B; preceded by a separator, followed by a separator or end.
