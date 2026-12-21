@@ -416,6 +416,16 @@ def test_run_in_group_kills_whole_group_on_timeout():
     assert live_group_members(group) == []
 
 
+def test_run_in_group_kills_leftovers_after_normal_exit():
+    """Seen live 2026-12-21: a Hermes child ignoring SIGTERM outlived the job."""
+    argv = ["sh", "-c", "echo $$; trap '' TERM; sleep 60 >/dev/null 2>&1 &"]
+    done = run_in_group(argv, capture_output=True, text=True, timeout=10)
+    group = int(done.stdout.split()[0])
+    time.sleep(0.2)
+    assert done.returncode == 0
+    assert live_group_members(group) == []
+
+
 def live_group_members(group: int) -> list[int]:
     """Return non-zombie pids whose process group is ``group`` (Linux /proc)."""
     members = []
