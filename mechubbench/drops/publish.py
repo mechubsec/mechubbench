@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
+import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import asdict
 from pathlib import Path
@@ -21,10 +23,15 @@ GH_REPOS = {
     "mechubbench": "mechubsec/mechubbench",
     "mechubsite": "fastrevmd-lab/mechubsite",
 }
-JUST_PAGES = [
-    str(Path.home() / ".local/bin/mise"), "exec", "just@1.42.4", "--", "just", "pages",
-]  # fmt: skip
+# mechubsite's `just pages` recipe, run without mise/just (absent on strix); the
+# generators are stdlib-only, so this interpreter runs them.
+SITE_PAGES = [
+    [sys.executable, "-m", "tools.project_pages"],
+    [sys.executable, "-m", "tools.benchmarks"],
+]
+SITE_PATHS = ["benchmarks/leaderboard.json", "benchmarks/index.html", "sitemap.xml"]
 BASE = "origin/main"
+Writer = Callable[[Path], list[str]]  # writes into a checkout, returns its paths
 
 
 def run_command(argv: list[str], cwd: Path) -> str:
@@ -100,34 +107,58 @@ def _free_branch(runner: Runner, repo: Path, base: str) -> str:
     return candidate
 
 
-def _publish_repo(
-    name: str, repo: Path, paths: list[str], pre_step: list[str] | None,
-    branch: str, date: str, body: str, runner: Runner,
-) -> str | None:  # fmt: skip
-    """Branch from origin/main, commit ``paths``, push, open a PR; None if no change."""
-    original = runner(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo).strip()
+def _publish_repo(name: str, repo: Path, write: Writer, branch: str, date: str,
+                  body: str, runner: Runner) -> str | None:  # fmt: skip
+    """Commit what ``write`` produces on a new branch from origin/main; open a PR.
+
+    Everything happens in a temporary ``git worktree`` of ``repo``, so the
+    checkout the job runs from is never switched or written; the worktree is
+    removed in every case and an unpushed branch deleted. Returns the PR URL,
+    or None when the written paths match origin/main.
+    """
     runner(["git", "fetch", "origin"], repo)
-    if pre_step:
-        runner(pre_step, repo)
-    if not runner(
-        ["git", "status", "--porcelain", "--ignored", "--", *paths], repo
-    ).strip():
-        return None
     branch = _free_branch(runner, repo, branch)
+    scratch = Path(tempfile.mkdtemp(prefix=f"drops-{name}-"))
+    tree = scratch / name
+    added = pushed = False
     try:
-        runner(["git", "switch", "-c", branch, BASE], repo)
-        runner(["git", "add", "-f", "--", *paths], repo)
+        runner(["git", "worktree", "add", "-b", branch, str(tree), BASE], repo)
+        added = True
+        paths = write(tree)
+        status = ["git", "status", "--porcelain", "--ignored", "--", *paths]
+        if not runner(status, tree).strip():
+            return None
+        runner(["git", "add", "-f", "--", *paths], tree)
         message = f"feat(drops): benchmark results {date}\n\n{COAUTHOR}"
-        runner(["git", "commit", "-m", message], repo)
-        runner(["git", "push", "-u", "origin", branch], repo)
+        runner(["git", "commit", "-m", message], tree)
+        runner(["git", "push", "-u", "origin", branch], tree)
+        pushed = True
         out = runner(
             ["gh", "pr", "create", "--repo", GH_REPOS[name], "--head", branch,
              "--title", f"Benchmark results {date}", "--body", body],
-            repo,
+            tree,
         )  # fmt: skip
         return out.strip()
     finally:
-        runner(["git", "switch", original], repo)
+        try:
+            if added:
+                runner(["git", "worktree", "remove", "--force", str(tree)], repo)
+            if added and not pushed:
+                runner(["git", "branch", "-D", branch], repo)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _write_site(root: Path, rows: list[Row], runner: Runner,
+                pages: list[list[str]]) -> list[str]:  # fmt: skip
+    """Write the leaderboard data, then run the ``pages`` generators in ``root``."""
+    (root / "benchmarks").mkdir(parents=True, exist_ok=True)
+    (root / "benchmarks" / "leaderboard.json").write_text(
+        json.dumps(leaderboard_json(rows), indent=2, sort_keys=True) + "\n"
+    )
+    for argv in pages:
+        runner(argv, root)
+    return SITE_PATHS
 
 
 def open_prs(rows: list[Row], notes: dict[str, str], repo_paths: dict[str, Path],
@@ -136,32 +167,28 @@ def open_prs(rows: list[Row], notes: dict[str, str], repo_paths: dict[str, Path]
     """Write results into both repos and open one PR per changed repo.
 
     ``repo_paths`` maps ``mechubbench`` and ``mechubsite`` to checkouts. Each
-    PR branches from origin/main and stages only the files written here; a
-    repo with no changes gets no PR. With ``dry_run`` the files are written
-    but no git, just or gh command runs. Never merges.
+    PR is built in a temporary worktree branched from origin/main and stages
+    only the files written there; a repo with no changes gets no PR. With
+    ``dry_run`` the data files are written into the checkouts themselves and
+    no git, page generator or gh command runs. Never merges.
     """
     if not rows:
         return []
     date = max(row.date for row in rows)
     bench, site = Path(repo_paths["mechubbench"]), Path(repo_paths["mechubsite"])
-    bench_paths = _write_bench(bench, rows, notes, secrets)
-    (site / "benchmarks").mkdir(parents=True, exist_ok=True)
-    (site / "benchmarks" / "leaderboard.json").write_text(
-        json.dumps(leaderboard_json(rows), indent=2, sort_keys=True) + "\n"
-    )
-    site_paths = ["benchmarks/leaderboard.json", "benchmarks/index.html", "sitemap.xml"]
-    plans = [
-        ("mechubbench", bench, bench_paths, None),
-        ("mechubsite", site, site_paths, JUST_PAGES),
+    branch = f"bench/drops-{date}"
+    if dry_run:
+        _write_bench(bench, rows, notes, secrets)
+        _write_site(site, rows, runner, pages=[])
+        return [f"dry-run: {GH_REPOS[name]} {branch}" for name in GH_REPOS]
+    writers: list[tuple[str, Path, Writer]] = [
+        ("mechubbench", bench, lambda root: _write_bench(root, rows, notes, secrets)),
+        ("mechubsite", site, lambda root: _write_site(root, rows, runner, SITE_PAGES)),
     ]
     body = _pr_body(rows, list(skipped), secrets)
     urls = []
-    for name, repo, paths, pre_step in plans:
-        if dry_run:
-            urls.append(f"dry-run: {GH_REPOS[name]} bench/drops-{date}")
-            continue
-        url = _publish_repo(name, repo, paths, pre_step, f"bench/drops-{date}",
-                            date, body, runner)  # fmt: skip
+    for name, repo, write in writers:
+        url = _publish_repo(name, repo, write, branch, date, body, runner)
         if url:
             urls.append(url)
     return urls
