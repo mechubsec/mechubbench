@@ -122,12 +122,13 @@ def _first_line(*streams: str) -> str:
 
 
 def run_in_group(argv: list[str], **kwargs) -> subprocess.CompletedProcess:
-    """``subprocess.run`` in a new session; on timeout kill the whole group.
+    """``subprocess.run`` in a new session; when it ends, kill the whole group.
 
     SIGTERM first, SIGKILL after 5 s, so grandchildren (MCP helpers, node
-    workers) do not outlive the attempt. Re-raises ``TimeoutExpired``; any
-    other exception while waiting (KeyboardInterrupt, the SystemExit the
-    matrix's SIGTERM handler raises) also kills the group, then re-raises.
+    workers) do not outlive the attempt, even when the client exits cleanly.
+    Re-raises ``TimeoutExpired``; any other exception while waiting
+    (KeyboardInterrupt, the SystemExit the matrix's SIGTERM handler raises)
+    also kills the group, then re-raises.
     """
     timeout = kwargs.pop("timeout", None)
     stdin = kwargs.pop("stdin", None)
@@ -148,6 +149,7 @@ def run_in_group(argv: list[str], **kwargs) -> subprocess.CompletedProcess:
         except BaseException:
             _kill_group(process)
             raise
+        _kill_group(process)  # the client exited; reap helpers it left behind
         return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
