@@ -1,0 +1,2 @@
+{"type": "system", "subtype": "init", "model": "qwen4-35b", "session_id": "", "timestamp": 1797821585073}
+{"type": "result", "session_id": "20261220_215305_a1b2c3", "exit_code": 1, "text": "Worker execution is unknown.", "tokens": {"input": 0, "output": 0, "total": 0, "cache_read": 0, "cache_write": 0}, "duration_ms": 4602, "timestamp": 1797821589676}
