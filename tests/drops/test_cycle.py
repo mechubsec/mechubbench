@@ -649,3 +649,11 @@ def test_each_note_shows_the_reference_counts_it_was_gated_against(fakes, clock)
     assert f"- Skills: 11/{TOTAL} (reference {REF_KEY}: 13/{TOTAL})" in (
         fakes.notes[other_key]
     )
+
+
+def test_idle_wait_ends_at_the_attempt_aware_last_launch(fakes, clock):
+    _seed_reference(fakes)
+    fakes.deps.attempt_timeout_s = 1800
+    run_cycle(clock, fakes.deps, dry_run=False)
+    [deadline] = [event[1] for event in fakes.events if event[0] == "idle"]
+    assert deadline == datetime(2026, 12, 22, 0, 20)

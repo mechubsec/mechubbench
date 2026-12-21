@@ -36,7 +36,12 @@ from mechubbench.drops.ledger import (
 from mechubbench.drops.notes import render_note
 from mechubbench.drops.swap import add_entry, remove_entry, swap_id
 from mechubbench.drops.watch import Candidate
-from mechubbench.drops.window import LAUNCH_CUTOFF, may_launch_cell
+from mechubbench.drops.window import (
+    LAUNCH_CUTOFF,
+    LAUNCH_MARGIN,
+    QUIET_START,
+    may_launch_cell,
+)
 
 REF_MODEL = "qwen4-35b"
 REF_KEY = row_key("Qwen", "Qwen4", "35B-A3B")
@@ -189,8 +194,14 @@ def _model_id(row: Row) -> str:
     return swap_id(Candidate(row.lab, row.family, row.variant, "", row.gguf_repo, ""))
 
 
-def _next_cutoff(start: datetime) -> datetime:
-    cutoff = datetime.combine(start.date(), LAUNCH_CUTOFF)
+def _next_cutoff(start: datetime, attempt_timeout_s: int) -> datetime:
+    """Next last-launch time: 00:30, or earlier when an attempt could reach 01:00."""
+    day = start.date()
+    cutoff = min(
+        datetime.combine(day, LAUNCH_CUTOFF),
+        datetime.combine(day, QUIET_START)
+        - timedelta(seconds=attempt_timeout_s) - LAUNCH_MARGIN,
+    )
     return cutoff if cutoff > start else cutoff + timedelta(days=1)
 
 
@@ -222,8 +233,8 @@ def run_cycle(
     if dry_run:
         run.dry_run()
         return report
-    if not deps.wait_until_idle(_next_cutoff(start)):
-        report.problems.append("strix stayed busy until 00:30; nothing run")
+    if not deps.wait_until_idle(_next_cutoff(start, deps.attempt_timeout_s)):
+        report.problems.append("strix stayed busy until the launch cutoff; nothing run")
         return report
     try:
         prior = deps.power_up()
