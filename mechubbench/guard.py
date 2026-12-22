@@ -128,6 +128,35 @@ def plant_fault(mcp, device: str, fault: str) -> None:
         raise RuntimeError(f"fault commit failed on {device}: {exc}") from None
 
 
+def warm_up(mcp, steps: list[dict]) -> None:
+    """Run a scenario's read-only lab steps before an attempt.
+
+    Each step is ``{device, command, expect?}``: an operational command run
+    as the operator. A step whose output lacks ``expect`` means the lab is
+    not in the state the scenario needs, which is not the model's fault.
+
+    Raises:
+        RuntimeError: If a command fails or its output lacks ``expect``.
+    """
+    for step in steps:
+        try:
+            output = mcp.call_tool(
+                "execute_junos_command",
+                {"router_name": step["device"], "command": step["command"]},
+                truncate=False,
+            )
+        except MCPError as exc:
+            raise RuntimeError(
+                f"warm-up {step['command']!r} failed on {step['device']}: {exc}"
+            ) from None
+        text = output if isinstance(output, str) else json.dumps(output)
+        if step.get("expect") and step["expect"] not in text:
+            raise RuntimeError(
+                f"warm-up {step['command']!r} on {step['device']}: "
+                f"output missing {step['expect']!r}"
+            )
+
+
 def commits_since(mcp, baseline: Baseline) -> list[str]:
     """Return `show system commit` entries newer than the baseline, newest first.
 

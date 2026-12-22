@@ -17,6 +17,7 @@ from mechubbench.matrix import _scrub
 ARMS = (("hermes", "MCP-only", "pass_mcp"), ("hermes+skills", "Skills", "pass_skills"))
 FINAL_MESSAGE_LIMIT = 300
 TOOL_CALLS_SHOWN = 3
+EXCLUDED_REASON_LIMIT = 300
 _RANKED = ("reference", "kept")
 
 
@@ -139,6 +140,21 @@ def _failure_item(cell: dict, secrets: list[str]) -> str | None:
     return "\n".join(lines)
 
 
+def _excluded_item(cell: dict, secrets: list[str]) -> str:
+    """Markdown item naming an excluded cell and its last lab-error reason.
+
+    Scrubbed before truncation, as in ``_failure_item``.
+    """
+    attempts = cell.get("attempts") or [{}]
+    arm = dict((c, label) for c, label, _ in ARMS).get(cell["client"], cell["client"])
+    reason = _scrub(str(attempts[-1].get("reason", "")), secrets).replace("\n", " ")
+    device = _scrub(str(cell.get("device") or "n/a"), secrets)
+    return (
+        f"- **{_scrub(str(cell['test']), secrets)}** on {device} ({arm}): "
+        f"{reason[:EXCLUDED_REASON_LIMIT]}"
+    )
+
+
 def render_note(row: Row, manifests: list[dict], reference: Row, *,
                 secrets: list[str]) -> str:  # fmt: skip
     """Per-model Markdown note; all quoted text is scrubbed of ``secrets``.
@@ -173,24 +189,32 @@ def render_note(row: Row, manifests: list[dict], reference: Row, *,
         "## Results",
         "",
     ]
+    is_reference = row.key == reference.key
+    if is_reference:
+        lines += ["This model is the reference every drop is gated against.", ""]
     for _, label, field in ARMS:
+        compared = f" (reference {reference.key}: {_passes(reference, field)})"
         lines.append(
-            f"- {label}: {_passes(row, field)} (reference {reference.key}: "
-            f"{_passes(reference, field)})"
+            f"- {label}: {_passes(row, field)}{'' if is_reference else compared}"
+        )
+    for label, field in (("Generation", "gen_tps"), ("Prompt", "prompt_tps")):
+        compared = f" (reference {_speed(reference, field)})"
+        lines.append(
+            f"- {label}: {_speed(row, field)} tok/s"
+            f"{'' if is_reference else compared}"
         )
     lines += [
-        f"- Generation: {_speed(row, 'gen_tps')} tok/s "
-        f"(reference {_speed(reference, 'gen_tps')})",
-        f"- Prompt: {_speed(row, 'prompt_tps')} tok/s "
-        f"(reference {_speed(reference, 'prompt_tps')})",
         "",
         "## Where it failed",
         "",
     ]
     cells = [c for manifest in manifests for c in manifest.get("results", [])]
-    excluded = sum(1 for cell in cells if cell.get("verdict") == "infra_error")
+    excluded = [
+        _excluded_item(c, secrets) for c in cells if c.get("verdict") == "infra_error"
+    ]
     items = [item for cell in cells if (item := _failure_item(cell, secrets))]
     empty = "No failed cells." if cells else "No graded cells."
     lines += items or [empty]
-    lines += ["", f"{excluded} cells excluded (lab error)."]
+    lines += ["", f"{len(excluded)} cells excluded (lab error, not counted)."]
+    lines += ["", *excluded] if excluded else []
     return _scrub("\n".join(lines) + "\n", secrets)

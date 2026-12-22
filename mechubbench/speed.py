@@ -38,8 +38,9 @@ def speed_probe(
     if missing:
         raise ValueError(f"llama-server timings missing {missing}")
     return {
-        "prompt_tps": timings["prompt_per_second"],
-        "gen_tps": timings["predicted_per_second"],
+        # Rounded here so every published figure is the stored one.
+        "prompt_tps": round(timings["prompt_per_second"], 1),
+        "gen_tps": round(timings["predicted_per_second"], 1),
         "prompt_n": timings["prompt_n"],
         "gen_n": timings["predicted_n"],
     }

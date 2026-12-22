@@ -120,7 +120,7 @@ def test_every_number_in_note_comes_from_inputs(manifests):
     assert "- Skills: 17/23 (reference r/ref/v: 21/23)" in note
     assert "- Generation: 41.5 tok/s (reference 29.5)" in note
     assert "- Prompt: 311.75 tok/s (reference 188.25)" in note
-    assert "1 cells excluded (lab error)." in note
+    assert "1 cells excluded (lab error, not counted)." in note
     labels_removed = note.replace("SHA-256", "")  # a label, not a number claim
     numbers = set(re.findall(r"\d+(?:\.\d+)?", labels_removed))
     assert numbers <= allowed_numbers(row, manifests, reference) | {"1"}
@@ -128,7 +128,8 @@ def test_every_number_in_note_comes_from_inputs(manifests):
 
 def test_no_manifests_says_no_graded_cells(row, reference):
     note = render_note(row, [], reference, secrets=[])
-    assert "No graded cells." in note and "0 cells excluded (lab error)." in note
+    assert "No graded cells." in note
+    assert "0 cells excluded (lab error, not counted)." in note
 
 
 def test_secret_spanning_truncation_boundary_never_leaks_a_prefix(row, reference):
@@ -144,9 +145,11 @@ def test_failure_items_quote_reason_verbatim(row, manifests, reference):
     assert "nat-miss" in note and "srx-1" in note
     assert "b2, c3, d4" in note and "a1" not in note.split("Where it failed")[1]
     assert "> " + "x" * 300 in note and "x" * 301 not in note
-    assert "INFRA-ONLY" not in note
-    assert "wrong zone" in note.split("Where it failed")[1]
-    assert note.count("nat-miss") == 1  # the passing skills cell is not listed
+    failures, excluded = note.split("Where it failed")[1].split("cells excluded")
+    assert "INFRA-ONLY" not in failures  # never presented as a model failure
+    assert "- **nat-miss** on srx-1 (MCP-only): INFRA-ONLY" in excluded
+    assert "wrong zone" in failures
+    assert failures.count("nat-miss") == 1  # the passing skills cell is not listed
 
 
 def test_note_scrubs_tokens(row, reference):
@@ -236,3 +239,16 @@ def test_results_table_has_build_note_and_raw_results_links():
     assert site_row["manifests"] == [
         "2026-12-20-q-f-v-mcp.json", "2026-12-20-q-f-v-skills.json",
     ]  # fmt: skip
+
+
+def test_reference_note_does_not_compare_with_itself(manifests, reference):
+    note = render_note(reference, manifests, reference, secrets=[])
+    assert "This model is the reference" in note
+    assert "(reference" not in note
+    assert "- MCP-only: 5/5\n" in note and "- Generation: 30.0 tok/s\n" in note
+
+
+def test_excluded_reason_scrubbed_before_truncation(row, reference):
+    cell = make_cell("hermes", "infra_error", reason="z" * 290 + TOKEN)
+    note = render_note(row, [{"results": [cell]}], reference, secrets=[TOKEN])
+    assert all(TOKEN[:n] not in note for n in range(6, len(TOKEN) + 1))
