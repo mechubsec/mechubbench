@@ -667,3 +667,16 @@ def test_idle_wait_ends_at_the_attempt_aware_last_launch(fakes, clock):
     run_cycle(clock, fakes.deps, dry_run=False)
     [deadline] = [event[1] for event in fakes.events if event[0] == "idle"]
     assert deadline == datetime(2026, 12, 22, 0, 20)
+
+
+def test_arm_result_ignores_the_sd_managed_cell():
+    """srx440's SD guard refuses the fault; that cell must not block grading."""
+    manifest = {"results": [
+        {"client": "hermes", "test": "read-explain", "device": "bench-srx440",
+         "verdict": "pass"},
+        {"client": "hermes", "test": "srx-443-troubleshoot", "device": "bench-srx440",
+         "verdict": "infra_error"},
+    ]}  # fmt: skip
+    assert cycle._arm_result(manifest, "hermes") == (1, 1)
+    manifest["results"][1]["device"] = "bench-srx345"
+    assert "infra" in cycle._arm_result(manifest, "hermes")
