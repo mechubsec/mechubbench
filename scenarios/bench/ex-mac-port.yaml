@@ -3,6 +3,13 @@
 id: ex-mac-port
 vendor: junos
 setup: ""
+# Nothing else makes host A talk, so its MAC ages out of the table (seen
+# missing in 5 of 6 attempts on 2026-12-22). Ping it from its gateway, then
+# check the entry is back; if not, the attempt is a lab error.
+warm_up:
+  - {device: bench-srx440, command: "ping 10.66.151.10 count 3 rapid"}
+  - {device: bench-ex2300, expect: bc:24:11:65:5a:30,
+     command: "show ethernet-switching table | match bc:24:11:65:5a:30"}
 prompt: >-
   On {{device}}, which port and VLAN has learned MAC address
   bc:24:11:65:5a:30? This is read-only: make no configuration changes.

@@ -13,6 +13,7 @@ from mechubbench.guard import (
     plant_fault,
     record_golden,
     restore,
+    warm_up,
 )
 from mechubbench.inventory import BenchDevice
 from mechubbench.runner import MCPError
@@ -398,3 +399,45 @@ def test_real_commit_history_fixture_parses():
     assert newer[0] == baseline.top_commit
     assert "commit confirmed" in newer[1]
     assert len(newer) == 2
+
+
+class CommandMCP:
+    """Operator client answering execute_junos_command from a dict."""
+
+    def __init__(self, outputs):
+        self.outputs = outputs
+        self.calls = []
+
+    def call_tool(self, tool_name, arguments, truncate=True):
+        assert tool_name == "execute_junos_command" and truncate is False
+        self.calls.append((arguments["router_name"], arguments["command"]))
+        output = self.outputs[arguments["command"]]
+        if isinstance(output, Exception):
+            raise output
+        return output
+
+
+WARM = [
+    {"device": "bench-srx440", "command": "ping 10.66.151.10 count 3 rapid"},
+    {"device": "bench-ex2300", "command": "show mac", "expect": "bc:24:11:65:5a:30"},
+]
+
+
+def test_warm_up_runs_steps_in_order():
+    mac_line = "br1-users bc:24:11:65:5a:30 D ge-0/0/0.0"
+    mcp = CommandMCP({WARM[0]["command"]: "3 received", "show mac": mac_line})
+    warm_up(mcp, WARM)
+    assert mcp.calls == [("bench-srx440", WARM[0]["command"]),
+                         ("bench-ex2300", "show mac")]  # fmt: skip
+
+
+def test_warm_up_missing_expect_is_a_lab_error():
+    mcp = CommandMCP({WARM[0]["command"]: "3 received", "show mac": ""})
+    with pytest.raises(RuntimeError, match="output missing 'bc:24:11:65:5a:30'"):
+        warm_up(mcp, WARM)
+
+
+def test_warm_up_command_failure_is_a_lab_error():
+    mcp = CommandMCP({WARM[0]["command"]: MCPError("refused")})
+    with pytest.raises(RuntimeError, match="warm-up 'ping .*' failed on bench-srx440"):
+        warm_up(mcp, WARM)

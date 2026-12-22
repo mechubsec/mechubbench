@@ -59,6 +59,7 @@ class Lab:
         monkeypatch.setattr(matrix, "commits_since", lambda mcp, base: [])
         monkeypatch.setattr(matrix, "restore", self.restore)
         monkeypatch.setattr(matrix, "judge_attempt", self.judge)
+        monkeypatch.setattr(matrix, "warm_up", self.warm)
 
     def capture(self, mcp, device):
         self.events.append(("baseline", device))
@@ -66,6 +67,12 @@ class Lab:
 
     def plant(self, mcp, device, fault):
         self.events.append(("fault", device))
+
+    def warm(self, mcp, steps):
+        if steps:
+            self.events.append(("warm", len(steps)))
+        if any(step.get("fails") for step in steps):
+            raise RuntimeError("warm-up output missing 'mac'")
 
     def restore(self, mcp, baseline, agent_mcp=None):
         self.restores += 1
@@ -647,3 +654,23 @@ def test_should_continue_stops_before_next_attempt_and_resumes(tmp_path, monkeyp
                       resume=True, should_continue=lambda: True)  # fmt: skip
     assert resumed["finished"] is not None
     assert [c["verdict"] for c in resumed["results"]] == ["pass", "pass"]
+
+
+def test_warm_up_runs_after_fault_before_client(tmp_path, monkeypatch):
+    lab = Lab(monkeypatch)
+    steps = [{"device": "d", "command": "c"}]
+    scenario = {**SCENARIO, "fault": "set x", "warm_up": steps}
+    _matrix(tmp_path, FakeDriver(["pass"]), scenarios=(scenario,))
+    assert lab.events[:3] == [("baseline", "bench-srx440"), ("fault", "bench-srx440"),
+                              ("warm", 1)]  # fmt: skip
+
+
+def test_failed_warm_up_is_infra_error_and_restores(tmp_path, monkeypatch):
+    lab = Lab(monkeypatch)
+    scenario = {**SCENARIO, "warm_up": [{"device": "d", "command": "c", "fails": 1}]}
+    driver = FakeDriver([])
+    cell = _cell(_matrix(tmp_path, driver, scenarios=(scenario,)))
+    assert driver.calls == []  # the model never ran against a cold lab
+    assert {a["outcome"] for a in cell["attempts"]} == {"infra_error"}
+    assert "warm-up output missing" in cell["attempts"][0]["reason"]
+    assert lab.restores == len(cell["attempts"])

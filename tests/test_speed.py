@@ -15,9 +15,9 @@ def test_speed_probe_reads_timings():
             },
             {
                 "prompt_n": 4100,
-                "prompt_per_second": 900.5,
+                "prompt_per_second": 900.46,
                 "predicted_n": 256,
-                "predicted_per_second": 40.2,
+                "predicted_per_second": 40.2381,
             },
         ]
     )

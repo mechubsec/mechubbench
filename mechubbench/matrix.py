@@ -23,6 +23,7 @@ from mechubbench.guard import (
     commits_since,
     plant_fault,
     restore,
+    warm_up,
 )
 from mechubbench.inventory import BenchDevice, devices_for
 from mechubbench.judge import JudgeInfraError, judge_attempt
@@ -190,6 +191,8 @@ class _Matrix:
                 plant_fault(self.operator_mcp, device.name, scenario["fault"])
                 target = next(b for b in baselines if b.device == device.name)
                 fault_commits = set(commits_since(self.operator_mcp, target))
+            # After the fault: a warm-up must see the lab the model will see.
+            warm_up(self.operator_mcp, scenario.get("warm_up") or [])
             record.update(self._client_and_judge(cell, scenario, device, driver,
                                                  baselines, fault_commits))  # fmt: skip
         except (RuntimeError, MCPError, JudgeInfraError) as exc:
