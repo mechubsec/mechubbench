@@ -740,6 +740,7 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         ledger_path=Path(args.ledger),
         runs_dir=Path(args.runs_dir),
         download_root=Path(args.download_root),
+        quiet_hours=not args.ignore_quiet_hours,
     )
 
 
@@ -954,6 +955,10 @@ def build_parser() -> argparse.ArgumentParser:
     drops_run.add_argument(
         "--quant", choices=fit.QUANT_ORDER,
         help="Use this quant instead of the best that fits (needs --only)")  # fmt: skip
+    drops_run.add_argument(
+        "--ignore-quiet-hours", action="store_true",
+        help="Keep launching cells from 00:30 to 04:00 (only when nothing else runs)",
+    )
     drops_run.add_argument("--swap-config", default="~/.config/llama-swap/config.yaml")
     drops_run.add_argument("--base-url", default="http://127.0.0.1:8081/v1")
     drops_run.add_argument("--mcp-endpoint", default="http://192.168.1.231:30030/mcp")
