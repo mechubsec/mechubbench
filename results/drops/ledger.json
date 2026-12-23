@@ -1,0 +1,41 @@
+[
+  {
+    "date": "2026-12-22",
+    "family": "Qwen4",
+    "gguf_files": [
+      "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf"
+    ],
+    "gguf_repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "key": "qwen/qwen4/35b-a3b",
+    "lab": "Qwen",
+    "launch_flags": "--host 127.0.0.1 --port ${PORT} -ngl 999 -fa on --jinja --no-webui -c 262144 -m Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+    "llama_build": "13146",
+    "manifests": [
+      "results/drops/runs/2026-12-22T1233-qwen-qwen4-35b-a3b-mcp.json",
+      "results/drops/runs/2026-12-22T1233-qwen-qwen4-35b-a3b-skills.json"
+    ],
+    "note": null,
+    "pass_mcp": 8,
+    "pass_skills": 8,
+    "quant": "UD-Q8_K_XL",
+    "ref_pass_mcp": null,
+    "ref_pass_skills": null,
+    "ref_total": null,
+    "server_version": "3.2.2",
+    "sha256": [
+      "fd55f4db710a8b485d1cbc9fdf251e3e66291c23b97c7215cd97f327687fa9c7",
+      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+    ],
+    "skills_rev": "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889",
+    "speed": {
+      "gen_n": 256,
+      "gen_tps": 31.3,
+      "prompt_n": 3624,
+      "prompt_tps": 953.5
+    },
+    "status": "reference",
+    "total": 13,
+    "variant": "35B-A3B"
+  }
+]
