@@ -90,6 +90,14 @@ The matrix refuses to start when any device's fingerprint differs from
 Scenarios live in `scenarios/bench/`; `{{device}}` and `{{host_a}}`,
 `{{host_b}}`, `{{host_c}}` in a prompt are filled from `bench/devices.yaml`.
 
+## Model-drop benchmark
+
+`bench drops run` benchmarks new open-weight models on an AMD Strix Halo box
+against the Qwen4 reference and opens results PRs here and on mechub.org. The
+hardware, software, settings, test method, gate and the known setup
+differences between the reference and new models are in
+[docs/model-drops.md](docs/model-drops.md).
+
 ## Scenario Format
 
 Scenarios are YAML files describing firewall-automation tasks:
