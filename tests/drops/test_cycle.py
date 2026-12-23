@@ -344,7 +344,7 @@ def test_infra_cells_are_not_graded_not_failed(fakes, clock):
 
 def test_close_score_triggers_rerun_of_both(fakes, clock):
     _seed_reference(fakes, pass_skills=12)
-    fakes.passes[(CAND_ID, "hermes+skills")] = [11, 12]
+    fakes.passes[(CAND_ID, "hermes+skills")] = [9, 12]
     fakes.passes[("qwen4-35b", "hermes+skills")] = [12]
     report = run_cycle(clock, fakes.deps, dry_run=False)
     reruns = [e[1:4] for e in fakes.events if e[0] == "matrix" and "rerun" in e[3]]
@@ -642,8 +642,8 @@ def test_each_note_shows_the_reference_counts_it_was_gated_against(fakes, clock)
                       "unsloth/Qwen5-72B-GGUF", "2026-12-19T00:00:00Z")  # fmt: skip
     other_key, other_id = "qwen/qwen5/72b", "drop-qwen5-72b"
     fakes.candidates = [CAND, other]
-    fakes.passes[(CAND_ID, "hermes+skills")] = [11, 12]  # rerun ties the ref's 12
-    fakes.passes[(other_id, "hermes+skills")] = [11, 11]  # rerun: ref now 13
+    fakes.passes[(CAND_ID, "hermes+skills")] = [9, 12]  # rerun ties the ref's 12
+    fakes.passes[(other_id, "hermes+skills")] = [9, 9]  # rerun: ref now 13
     fakes.passes[("qwen4-35b", "hermes+skills")] = [12, 13]
     report = run_cycle(clock, fakes.deps, dry_run=False)
     rows = _ledger(fakes)
@@ -656,7 +656,7 @@ def test_each_note_shows_the_reference_counts_it_was_gated_against(fakes, clock)
     assert f"- Skills: 12/{TOTAL} (reference {REF_KEY}: 12/{TOTAL})" in (
         fakes.notes[CAND_KEY]
     )
-    assert f"- Skills: 11/{TOTAL} (reference {REF_KEY}: 13/{TOTAL})" in (
+    assert f"- Skills: 9/{TOTAL} (reference {REF_KEY}: 13/{TOTAL})" in (
         fakes.notes[other_key]
     )
 
