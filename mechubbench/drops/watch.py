@@ -16,6 +16,7 @@ LAB_ALLOWLIST = [
     "mistralai",
     "google",
     "meta-llama",
+    "meta-models",  # Muse Glimmer
     "openai",
     "zai-org",
     "moonshotai",
@@ -24,6 +25,8 @@ NON_CHAT_WORDS = ("embed", "rerank", "vision", "image", "diffusion")
 # Short modality tokens only count as whole name parts (Qwen4-VL-32B, *-TTS, *-OCR).
 _NON_CHAT_TOKEN = re.compile(r"(?<![a-z0-9])(vl|tts|asr|ocr)(?![a-z0-9])")
 DEFAULT_VARIANT = "default"  # a release whose name has no size token
+# Models this small never did well (user call 2026-12-23); MoE counts total size.
+MIN_BILLIONS = 9
 # medgemma: a medical fine-tune, not a major general drop (user call 2026-12-20).
 REJECT_WORDS = (
     "abliterat", "uncensor", "heretic", "merge", "distill", "finetune", "medgemma",
@@ -99,11 +102,13 @@ def _author_models(author: str, http: httpx.Client) -> list[dict]:
 
 
 def _releases(
-    since: str, known_keys: set[str], http: httpx.Client, problems: list[str]
+    since: str, known_keys: set[str], http: httpx.Client, problems: list[str],
+    only: str | None = None,
 ) -> dict[tuple[str, str], list[tuple[float, str, str, str, str]]]:
     """Group eligible new releases by (lab, family); tuples sort by size.
 
     An author whose listing fails is skipped and recorded in ``problems``.
+    ``only`` keeps just that source repo.
     """
     known_families = {key.rpartition("/")[0] for key in known_keys}
     families: dict[tuple[str, str], list[tuple[float, str, str, str, str]]] = {}
@@ -118,6 +123,8 @@ def _releases(
             owner, _, name = repo_id.partition("/")
             if owner != author or created < since:
                 continue
+            if only and repo_id != only:
+                continue
             lowered = repo_id.lower()
             if any(word in lowered for word in REJECT_WORDS + NON_CHAT_WORDS):
                 continue
@@ -127,7 +134,10 @@ def _releases(
             # One release = one row: any known variant retires the whole family.
             if row_key(author, family, "").rpartition("/")[0] in known_families:
                 continue
-            entry = (_size_billions(variant), variant, repo_id, name, created)
+            size = _size_billions(variant)
+            if 0 < size < MIN_BILLIONS:  # no size in the name (0) is kept
+                continue
+            entry = (size, variant, repo_id, name, created)
             families.setdefault((author, family), []).append(entry)
     return families
 
@@ -138,6 +148,7 @@ def find_candidates(
     http: httpx.Client,
     fits: Callable[[Candidate], bool] | None = None,
     problems: list[str] | None = None,
+    only: str | None = None,
 ) -> list[Candidate]:
     """Return newest-first candidates since ``since``, one per family.
 
@@ -151,7 +162,7 @@ def find_candidates(
     failed: set[str] = set()
     chosen: list[Candidate] = []
     for (author, family), entries in _releases(since, known_keys, http,
-                                               problems).items():  # fmt: skip
+                                               problems, only).items():  # fmt: skip
         if author in failed:
             continue
         for _, variant, repo_id, name, created in sorted(entries, reverse=True):

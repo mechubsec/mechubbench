@@ -94,3 +94,21 @@ def test_mxfp4_ranks_between_q8_0_and_ud_q6_k_xl():
     pick = pick_quant(gpt_oss)
     assert pick.quant == "MXFP4" and len(pick.files) == 3
     assert pick_quant(gpt_oss + [("x-UD-Q6_K_XL.gguf", GIB)]).quant == "MXFP4"
+
+
+def test_dspark_draft_is_not_the_model():
+    # ggml-org/DeepSeek-V4.1-Flash-1214-GGUF: the 7.9 GiB dspark BF16 is a draft
+    # head; the model is 300+ GiB of Q2_K shards and must not fit.
+    files = [
+        ("dspark-DeepSeek-V4.1-Flash-1214-BF16.gguf", 8 * GIB),
+        ("DeepSeek-V4.1-Flash-1214-Q2_K-00001-of-00002.gguf", 150 * GIB),
+        ("DeepSeek-V4.1-Flash-1214-Q2_K-00002-of-00002.gguf", 160 * GIB),
+    ]
+    assert pick_quant(files) is None
+
+
+def test_pick_quant_order_forces_one_quant():
+    files = [("m-BF16.gguf", 52 * GIB), ("m-Q8_0.gguf", 28 * GIB)]
+    assert pick_quant(files).quant == "BF16"
+    assert pick_quant(files, order=["Q8_0"]).files == ["m-Q8_0.gguf"]
+    assert pick_quant(files, order=["Q6_K"]) is None

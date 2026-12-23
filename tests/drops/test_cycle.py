@@ -400,6 +400,19 @@ def test_cli_parses_drops_run():
     assert args.dry_run and args.max_models == 1 and not args.reference_only
     assert args.func is cli.cmd_drops_run
     assert cycle.WATCH_DAYS == 60
+    assert args.only is None and args.quant is None
+    args = cli.build_parser().parse_args(
+        ["drops", "run", "--only", "meta-models/Muse-Glimmer-1.5-30B",
+         "--quant", "Q8_0"]
+    )  # fmt: skip
+    assert (args.only, args.quant) == ("meta-models/Muse-Glimmer-1.5-30B", "Q8_0")
+
+
+def test_cli_quant_without_only_is_refused():
+    from mechubbench import cli
+
+    args = cli.build_parser().parse_args(["drops", "run", "--quant", "Q8_0"])
+    assert cli.cmd_drops_run(args) == 2
 
 
 def test_partial_manifest_from_older_server_starts_over(fakes, clock):
