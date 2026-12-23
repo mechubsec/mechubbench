@@ -8,11 +8,13 @@ from mechubbench.drops.gate import decide
     [
         (10, 10, False, "keep"),
         (11, 10, False, "keep"),
-        (9, 10, False, "rerun"),
-        (8, 10, False, "rerun"),
-        (7, 10, False, "drop"),
-        (9, 10, True, "drop"),
-        (10, 10, True, "keep"),
+        (9, 10, False, "keep"),
+        (8, 10, False, "keep"),
+        (7, 10, False, "rerun"),
+        (6, 10, False, "rerun"),
+        (5, 10, False, "drop"),
+        (7, 10, True, "drop"),
+        (8, 10, True, "keep"),
     ],
 )
 def test_decide(cand, ref, rerun, want):
