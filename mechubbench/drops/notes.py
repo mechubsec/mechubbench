@@ -11,6 +11,7 @@ from dataclasses import replace
 from itertools import zip_longest
 from pathlib import Path
 
+from mechubbench.drops import REASONING_EFFORT
 from mechubbench.drops.ledger import Row
 from mechubbench.matrix import _scrub
 
@@ -185,6 +186,7 @@ def render_note(row: Row, manifests: list[dict], reference: Row, *,
         + (f"`{row.launch_flags}`" if row.launch_flags else "not recorded"),
         f"- Server version: {row.server_version}",
         f"- Skills revision: {row.skills_rev}",
+        f"- Reasoning effort: {REASONING_EFFORT}",
         "",
         "## Results",
         "",

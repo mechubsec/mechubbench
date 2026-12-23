@@ -583,6 +583,11 @@ def test_server_version_override_and_limits_recorded(tmp_path, monkeypatch):
     on_disk = json.loads(on_disk_path.read_text())
     assert on_disk["server_version_overridden"] is True
     assert on_disk["limits"] == {"codex": {"timeout_s": 60, "max_turns": 30}}
+    pinned = FakeDriver(["pass"])
+    pinned.reasoning_effort = "high"
+    _matrix(tmp_path, pinned, timeouts={"codex": 60})
+    on_disk = json.loads(on_disk_path.read_text())
+    assert on_disk["limits"]["codex"]["reasoning_effort"] == "high"
 
 
 def test_warm_up_once_per_model_and_failure_skips_model(tmp_path, monkeypatch):

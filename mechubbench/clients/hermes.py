@@ -89,6 +89,7 @@ class HermesDriver:
         skills: list[str] | None = None,
         tmp_root: Path | None = None,
         runner: Callable[..., subprocess.CompletedProcess] = run_in_group,
+        reasoning_effort: str | None = None,
     ):
         if skills and skills_dir is None:
             raise ValueError("hermes skills are set but skills_dir is not")
@@ -100,20 +101,25 @@ class HermesDriver:
         self.skills = skills or []
         self.tmp_root = tmp_root
         self.runner = runner
+        self.reasoning_effort = reasoning_effort
 
     def warm_up(self, model: str) -> str | None:
         """Load ``model`` in the server with a one-token completion (untimed).
 
+        Sends the pinned ``reasoning_effort``: a template that rejects it fails
+        here instead of Hermes quietly retrying at the template's default.
+
         Returns:
             None when the server answered, else a one-line error for the manifest.
         """
+        body = {"model": model, "max_tokens": 1,
+                "messages": [{"role": "user", "content": "ok"}]}  # fmt: skip
+        if self.reasoning_effort:
+            body["reasoning_effort"] = self.reasoning_effort
         try:
             response = httpx.post(
-                f"{self.base_url}/chat/completions",
-                json={"model": model, "max_tokens": 1,
-                      "messages": [{"role": "user", "content": "ok"}]},
-                timeout=1800,
-            )  # fmt: skip
+                f"{self.base_url}/chat/completions", json=body, timeout=1800
+            )
             response.raise_for_status()
         except httpx.HTTPError as exc:
             return f"warm-up of {model} failed: {str(exc)[:200]}"
@@ -137,6 +143,8 @@ class HermesDriver:
                     }
                 },
             }
+            if self.reasoning_effort:
+                config["agent"] = {"reasoning_effort": self.reasoning_effort}
             (home / "config.yaml").write_text(yaml.safe_dump(config))
             skill_args = []
             for name in self.skills:

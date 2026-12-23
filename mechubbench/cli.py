@@ -20,7 +20,7 @@ from .clients.base import load_clients
 from .clients.claude_code import ClaudeCodeDriver
 from .clients.codex import CodexDriver
 from .clients.hermes import HermesDriver, openai_models
-from .drops import cycle, fit, lab, publish, swap, watch, window
+from .drops import REASONING_EFFORT, cycle, fit, lab, publish, swap, watch, window
 from .speed import speed_probe
 
 logger = logging.getLogger(__name__)
@@ -686,8 +686,10 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
 
     def run_arm(model, client, path, *, resume, should_continue) -> dict:
         driver = (
-            HermesDriver(args.base_url) if client == "hermes"
-            else HermesDriver(args.base_url, skills_dir=skills_dir, skills=skills)
+            HermesDriver(args.base_url, reasoning_effort=REASONING_EFFORT)
+            if client == "hermes"
+            else HermesDriver(args.base_url, skills_dir=skills_dir, skills=skills,
+                              reasoning_effort=REASONING_EFFORT)
         )  # fmt: skip
         return matrix.run_matrix(
             scenarios, [(client, model, driver)], devices, args.mcp_endpoint,
@@ -720,7 +722,9 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         apply_config=lambda path, text, model_id, present: swap.apply_config(
             path, text, model_id, expect_present=present
         ),
-        warm_up=lambda model: HermesDriver(args.base_url).warm_up(model),
+        warm_up=lambda model: HermesDriver(
+            args.base_url, reasoning_effort=REASONING_EFFORT
+        ).warm_up(model),
         llama_build=swap.llama_build,
         sha256=_file_sha256,
         run_matrix=run_arm,

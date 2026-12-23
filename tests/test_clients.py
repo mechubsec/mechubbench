@@ -11,6 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 
 from mechubbench.clients import claude_code
 from mechubbench.clients.base import kill_by_env, run_in_group, write_back
@@ -569,3 +570,40 @@ def test_run_in_group_kills_group_on_keyboard_interrupt(monkeypatch):
     [group] = started
     time.sleep(0.2)
     assert live_group_members(group) == []
+
+
+def test_hermes_pins_reasoning_effort_in_home_config(tmp_path):
+    seen = {}
+
+    class ConfigReader(FakeRunner):
+        def __call__(self, argv, **kwargs):
+            home = Path(kwargs["env"]["HERMES_HOME"])
+            seen["config"] = yaml.safe_load((home / "config.yaml").read_text())
+            return super().__call__(argv, **kwargs)
+
+    runner = ConfigReader(fixture("hermes_ok.jsonl"))
+    pinned = HermesDriver("http://x/v1", tmp_root=tmp_path, runner=runner,
+                          reasoning_effort="high")  # fmt: skip
+    pinned.run("hi", "m", "http://mcp", "t", 60)
+    assert seen["config"]["agent"] == {"reasoning_effort": "high"}
+    HermesDriver("http://x/v1", tmp_root=tmp_path, runner=runner).run(
+        "hi", "m", "http://mcp", "t", 60
+    )
+    assert "agent" not in seen["config"]
+
+
+def test_hermes_warm_up_sends_pinned_effort_and_fails_on_rejection(monkeypatch):
+    sent = []
+
+    def post(url, json, timeout):
+        sent.append(json)
+        request = httpx.Request("POST", url)
+        text = 'reasoning_effort "high" is not supported'
+        return httpx.Response(400, request=request, text=text)
+
+    monkeypatch.setattr("mechubbench.clients.hermes.httpx.post", post)
+    error = HermesDriver("http://x/v1", reasoning_effort="high").warm_up("m")
+    assert sent[0]["reasoning_effort"] == "high"
+    assert error and "warm-up of m failed" in error
+    HermesDriver("http://x/v1").warm_up("m")
+    assert "reasoning_effort" not in sent[1]
