@@ -96,6 +96,7 @@ class CycleDeps:
     ledger_path: Path
     runs_dir: Path
     download_root: Path
+    quiet_hours: bool = True  # False: launch through 00:30-04:00 (box otherwise idle)
 
 
 class _Paused(Exception):
@@ -215,6 +216,10 @@ def _next_cutoff(start: datetime, attempt_timeout_s: int) -> datetime:
     return cutoff if cutoff > start else cutoff + timedelta(days=1)
 
 
+def _may_launch(now: datetime, deps: CycleDeps) -> bool:
+    return not deps.quiet_hours or may_launch_cell(now, deps.attempt_timeout_s)
+
+
 def run_cycle(
     now_fn: Callable[[], datetime],
     deps: CycleDeps,
@@ -232,7 +237,7 @@ def run_cycle(
     """
     report = CycleReport()
     start = now_fn()
-    if not may_launch_cell(start, deps.attempt_timeout_s):
+    if not _may_launch(start, deps):
         report.problems.append("refused: an attempt could run into 01:00-04:00")
         return report
     try:
@@ -243,7 +248,9 @@ def run_cycle(
     if dry_run:
         run.dry_run()
         return report
-    if not deps.wait_until_idle(_next_cutoff(start, deps.attempt_timeout_s)):
+    cutoff = (_next_cutoff(start, deps.attempt_timeout_s) if deps.quiet_hours
+              else start + timedelta(hours=12))  # fmt: skip
+    if not deps.wait_until_idle(cutoff):
         report.problems.append("strix stayed busy until the launch cutoff; nothing run")
         return report
     try:
@@ -302,7 +309,7 @@ class _Cycle:
     # -- time and runs ------------------------------------------------------
 
     def _launch_ok(self) -> bool:
-        return may_launch_cell(self.now_fn(), self.deps.attempt_timeout_s)
+        return _may_launch(self.now_fn(), self.deps)
 
     def _may_launch(self) -> None:
         if not self._launch_ok():

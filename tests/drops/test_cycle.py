@@ -236,6 +236,15 @@ def test_refuses_in_quiet_window_and_after_cutoff(fakes):
         assert report.problems and fakes.events == []
 
 
+def test_ignore_quiet_hours_runs_through_0030(fakes, clock):
+    _seed_reference(fakes)
+    fakes.deps.quiet_hours = False
+    clock.now = clock_at("00:00")
+    fakes.cell_minutes = 5  # crosses 00:30 without pausing
+    report = run_cycle(clock, fakes.deps, dry_run=False)
+    assert not report.paused and report.graded == [CAND_KEY]
+
+
 def test_pause_at_0030_leaves_resumable_manifest(fakes, clock):
     _seed_reference(fakes)
     clock.now = clock_at("00:00")

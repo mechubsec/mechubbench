@@ -72,7 +72,8 @@ the fault cannot be planted.
 - Speed is measured separately with llama.cpp: a 3,624-token prompt and 256
   generated tokens.
 - Runs start only when no labbot job is active and no other model is loaded,
-  and no cell starts between 00:30 and 04:00.
+  and no cell starts between 00:30 and 04:00 (`--ignore-quiet-hours` lifts
+  that when the labbots are halted).
 
 ## Which models are picked
 
