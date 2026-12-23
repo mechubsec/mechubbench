@@ -58,8 +58,10 @@ def parse_hermes(stdout: str, usage_file: Path | None) -> Parsed:
         return Parsed("", None, model_id, tool_calls=tool_calls)
     final = result.get("text") or ""
     raw = {key: result[key] for key in ("tokens", "duration_ms") if key in result}
+    # Hermes' stderr starts with startup chatter; its result text names the error.
+    error = final.strip().splitlines()[0][:500] if final.strip() else None
     if result.get("error"):
-        return Parsed(final, None, model_id, raw, tool_calls=tool_calls)
+        return Parsed(final, None, model_id, raw, tool_calls=tool_calls, error=error)
     # shortcut: Hermes marks the turn cap only by exit_code 1 with no error;
     # if another error-less non-zero exit appears, match it here.
     cap = f"turn cap ({MAX_TURNS}) reached" if result.get("exit_code") else None
@@ -73,7 +75,7 @@ def parse_hermes(stdout: str, usage_file: Path | None) -> Parsed:
         counts = [tokens.get(key) for key in ("input", "output", "cache_read")]
         counts.append(tokens.get("cache_write"))
     if counts[0] is None or not (counts[0] or counts[1]):
-        return Parsed(final, None, model_id, raw, tool_calls=tool_calls)
+        return Parsed(final, None, model_id, raw, tool_calls=tool_calls, error=error)
     return Parsed(final, AttemptUsage(*counts), model_id, raw, cap, tool_calls)
 
 

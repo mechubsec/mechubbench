@@ -18,6 +18,8 @@ from mechubbench.drops.watch import HF_BASE, Candidate
 
 SWAP_URL = "http://127.0.0.1:8081"
 _ID = re.compile(r"^drop-[a-z0-9][a-z0-9._-]*$")
+# The Qwen4 reference runs at 256K; preloaded skills overflow 64K (Muse Glimmer 1.5).
+CONTEXT = 262144
 
 
 def swap_id(c: Candidate) -> str:
@@ -51,7 +53,7 @@ def add_entry(config_text: str, model_id: str, gguf_path: str, binary: str) -> s
     block = [
         f"{begin}\n",
         f'  "{model_id}":\n',
-        f"    cmd: {binary} -c 65536 -m {gguf_path}\n",
+        f"    cmd: {binary} -c {CONTEXT} -m {gguf_path}\n",
         "    ttl: 900\n",
         f"{end}\n",
     ]

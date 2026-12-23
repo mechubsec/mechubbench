@@ -36,13 +36,18 @@ affect scores.
 
 | | Qwen4-35B-A3B (reference) | New models |
 |---|---|---|
-| Context (`-c`) | 262144 | 65536 (`swap.add_entry`) |
+| Context (`-c`) | 262144 | 262144 (`swap.CONTEXT`; 65536 before 2026-12-23) |
 | llama.cpp build | 13146 (Unsloth build, `${lcpp-new}`) | packaged build first, `${lcpp}` (13368 for Muse Glimmer 1.5); the newer build only if that fails |
 | Quant | UD-Q8_K_XL | best quant within a 100 GiB budget (`fit.QUANT_ORDER`), or the one forced with `--quant` |
 
 Before 2026-12-23 the reasoning level was not pinned: Hermes sent `medium`,
 Qwen4's template rejected it and Hermes retried at the template default
 (`high`), so the reference ran at `high` in effect.
+
+Before 2026-12-23 new models ran at 64K context. Muse Glimmer 1.5's skills arm
+overflowed it on every cell (each request was about 60K tokens with the skills
+preloaded), so that run was discarded unpublished and context was raised to
+match the reference.
 
 ## The lab
 

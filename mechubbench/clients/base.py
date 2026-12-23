@@ -55,6 +55,7 @@ class Parsed:
     raw_usage: dict | None = None
     model_failure: str | None = None
     tool_calls: list[dict] = field(default_factory=list)
+    error: str | None = None  # the client's own error text, preferred over stderr
 
 
 class Driver(Protocol):
@@ -268,7 +269,7 @@ def execute(
     if parsed.usage is None or (
         completed.returncode != 0 and parsed.model_failure is None
     ):
-        infra_error = redact_text(_first_line(stderr, stdout))
+        infra_error = redact_text(parsed.error or _first_line(stderr, stdout))
     return ClientRun(
         exit_code=completed.returncode,
         final_message=parsed.final,

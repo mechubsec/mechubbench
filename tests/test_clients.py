@@ -47,8 +47,11 @@ class RecordedCall:
 class FakeRunner:
     """Stands in for subprocess.run and records the call."""
 
-    def __init__(self, stdout: str = "", returncode: int = 0, raise_timeout=False):
+    def __init__(
+        self, stdout: str = "", returncode: int = 0, raise_timeout=False, stderr=""
+    ):
         self.stdout = stdout
+        self.stderr = stderr
         self.returncode = returncode
         self.raise_timeout = raise_timeout
         self.argv: list[str] = []
@@ -66,7 +69,9 @@ class FakeRunner:
         self.calls.append(RecordedCall(argv, self.home_files))
         if self.raise_timeout:
             raise subprocess.TimeoutExpired(argv, kwargs["timeout"], output=self.stdout)
-        return subprocess.CompletedProcess(argv, self.returncode, self.stdout, "")
+        return subprocess.CompletedProcess(
+            argv, self.returncode, self.stdout, self.stderr
+        )
 
 
 def fake_claude_auth(tmp_path: Path) -> Path:
@@ -189,6 +194,18 @@ def test_run_model_error_is_infra_error(tmp_path):
     run = driver.run("hi", "no-such-model:1b", "http://mcp", "secret-token", 60)
     assert run.infra_error
     assert run.usage is None
+
+
+def test_run_model_error_reason_is_hermes_text_not_stderr(tmp_path):
+    # Hermes 1.0.6 prints dependency-prep chatter to stderr before the real error.
+    runner = FakeRunner(
+        fixture("hermes_model_error.jsonl"),
+        returncode=1,
+        stderr="hermes: preparing dependencies for this data root...\n",
+    )
+    driver = HermesDriver("http://llama:8081/v1", tmp_root=tmp_path, runner=runner)
+    run = driver.run("hi", "no-such-model:1b", "http://mcp", "secret-token", 60)
+    assert run.infra_error.startswith("custom didn't answer after 3 attempts")
 
 
 def test_run_timeout(tmp_path):
