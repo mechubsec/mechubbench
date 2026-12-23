@@ -49,7 +49,7 @@ def is_weights(path: str) -> bool:
     name = lowered.rsplit("/", 1)[-1]
     if not name.endswith(".gguf") or "draft" in name:
         return False
-    if name.startswith(("mmproj", "mtp-", "dflash-")):
+    if name.startswith(("mmproj", "mtp-", "dflash-", "dspark-")):
         return False
     return "mtp" not in lowered.split("/")[:-1]  # nothing under an MTP/ directory
 
@@ -71,9 +71,11 @@ def main_gguf(paths: list[str]) -> str:
 
 
 def pick_quant(
-    files: list[tuple[str, int]], budget_bytes: int = DEFAULT_BUDGET_BYTES
+    files: list[tuple[str, int]],
+    budget_bytes: int = DEFAULT_BUDGET_BYTES,
+    order: list[str] = QUANT_ORDER,
 ) -> Pick | None:
-    """Return the highest-quality quant whose GGUF files total within budget."""
+    """Return the first quant in ``order`` whose GGUF files total within budget."""
     by_quant: dict[str, list[tuple[str, int]]] = {}
     for path, size in files:
         if not is_weights(path):
@@ -81,7 +83,7 @@ def pick_quant(
         quant = quant_of(path)
         if quant:
             by_quant.setdefault(quant, []).append((path, size))
-    for quant in QUANT_ORDER:
+    for quant in order:
         group = by_quant.get(quant)
         if not group:
             continue

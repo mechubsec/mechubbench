@@ -179,3 +179,32 @@ def test_medgemma_rejected_by_name():
     hf = make_hf(extra_models=medgemma, extra_trees=_trees_for(medgemma))
     found = find_candidates("2026-12-01", set(), hf)
     assert not [c for c in found if "medgemma" in c.source_repo.lower()]
+
+
+MUSE = "meta-models/Muse-Glimmer-1.5-30B"
+
+
+def test_muse_glimmer_from_meta_models_found():
+    muse = {"meta-models": [{"id": MUSE, "createdAt": DAY}]}
+    hf = make_hf(extra_models=muse, extra_trees=_trees_for(muse))
+    found = _by_family(find_candidates("2026-12-01", set(), hf))
+    assert found["Muse-Glimmer-1.5"].variant == "30B"
+
+
+def test_models_under_9b_skipped_moe_by_total_size():
+    small = {"mistralai": [
+        {"id": "mistralai/Tiny-8B", "createdAt": DAY},
+        {"id": "mistralai/Tiny-7.5B", "createdAt": DAY},
+        {"id": "mistralai/Nano-95B-A7B", "createdAt": DAY},
+    ]}  # fmt: skip
+    hf = make_hf(extra_models=small, extra_trees=_trees_for(small))
+    found = _by_family(find_candidates("2026-12-01", set(), hf))
+    assert "Tiny" not in found
+    assert found["Nano"].variant == "95B-A7B"
+
+
+def test_only_keeps_the_named_repo():
+    muse = {"meta-models": [{"id": MUSE, "createdAt": DAY}]}
+    hf = make_hf(extra_models=muse, extra_trees=_trees_for(muse))
+    found = find_candidates("2026-12-01", set(), hf, only=MUSE)
+    assert [c.source_repo for c in found] == [MUSE]

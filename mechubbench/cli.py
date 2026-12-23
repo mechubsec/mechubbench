@@ -682,7 +682,8 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         # One tree fetch per repo serves both the fit check and the download.
         if candidate.gguf_repo not in cache:
             cache[candidate.gguf_repo] = _hf_tree(http, candidate.gguf_repo)
-        return fit.pick_quant(cache[candidate.gguf_repo])
+        order = [args.quant] if args.quant else fit.QUANT_ORDER
+        return fit.pick_quant(cache[candidate.gguf_repo], order=order)
 
     def run_arm(model, client, path, *, resume, should_continue) -> dict:
         driver = (
@@ -715,7 +716,7 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         corpus_sha=matrix.corpus_content_sha,
         skills_rev=lambda: _skills_rev(skills_dir),
         find_candidates=lambda since, known, fits, problems: watch.find_candidates(
-            since, known, http, fits=fits, problems=problems
+            since, known, http, fits=fits, problems=problems, only=args.only
         ),
         pick=pick,
         download=lambda c, chosen: swap.download(c, chosen, Path(args.download_root)),
@@ -749,6 +750,9 @@ def cmd_drops_run(args: argparse.Namespace) -> int:
         0 when the cycle had no lab or infrastructure problems, else 1.
     """
     _configure_logging()
+    if args.quant and not args.only:
+        logger.error("drops: --quant needs --only")
+        return 2
     signal.signal(signal.SIGTERM, _exit_on_sigterm)
     try:
         deps = _drops_deps(args)
@@ -943,6 +947,13 @@ def build_parser() -> argparse.ArgumentParser:
     drops_run.add_argument(
         "--max-models", type=int, default=2,
         help="New or resumed models per run (default 2)")  # fmt: skip
+    drops_run.add_argument(
+        "--only", metavar="REPO",
+        help="Benchmark only this source repo (e.g. meta-models/Muse-Glimmer-1.5-30B)",
+    )
+    drops_run.add_argument(
+        "--quant", choices=fit.QUANT_ORDER,
+        help="Use this quant instead of the best that fits (needs --only)")  # fmt: skip
     drops_run.add_argument("--swap-config", default="~/.config/llama-swap/config.yaml")
     drops_run.add_argument("--base-url", default="http://127.0.0.1:8081/v1")
     drops_run.add_argument("--mcp-endpoint", default="http://192.168.1.231:30030/mcp")
