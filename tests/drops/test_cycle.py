@@ -635,7 +635,7 @@ def test_launch_flags_recorded_for_reference_and_candidate(fakes, clock):
     assert rows[REF_KEY].launch_flags == (
         "--port ${PORT} -c 262144 -m Qwen4-35B-A3B-UD-Q8_K_XL.gguf"
     )
-    assert rows[CAND_KEY].launch_flags == "--port ${PORT} -c 65536 -m gemma5-Q8_0.gguf"
+    assert rows[CAND_KEY].launch_flags == "--port ${PORT} -c 262144 -m gemma5-Q8_0.gguf"
 
 
 def test_launch_flags_cut_paths_and_redact_keys():

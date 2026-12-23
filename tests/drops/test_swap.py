@@ -66,7 +66,7 @@ def test_add_then_remove_entry_round_trips(sample_config):
     added = add_entry(sample_config, "drop-x-7b", "/m/x.gguf", "${lcpp}")
     assert "# bench-drop:drop-x-7b:begin" in added and "qwen4-35b" in added
     models = yaml.safe_load(added)["models"]
-    assert models["drop-x-7b"]["cmd"] == "${lcpp} -c 65536 -m /m/x.gguf"
+    assert models["drop-x-7b"]["cmd"] == "${lcpp} -c 262144 -m /m/x.gguf"
     assert models["drop-x-7b"]["ttl"] == 900
     assert "issd-example" in models
     assert remove_entry(added, "drop-x-7b") == sample_config

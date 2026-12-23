@@ -10,7 +10,8 @@ QUANT_ORDER = [
     "UD-Q5_K_XL", "Q5_K_M", "UD-Q4_K_XL", "Q4_K_M", "IQ4_XS",
 ]  # fmt: skip
 
-# 100 GiB leaves room for >= 64K context in 124 GB.
+# shortcut: 100 GiB was sized for 64K context; a large model whose 256K KV cache
+# does not fit fails to load and is not graded. Size the KV cache if that happens.
 DEFAULT_BUDGET_BYTES = 100 * 2**30
 
 _QUANT_TOKEN = re.compile(
