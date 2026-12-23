@@ -365,6 +365,8 @@ def run_matrix(
             "timeout_s": (timeouts or {}).get(client, DEFAULT_TIMEOUT_S),
             "max_turns": getattr(driver, "max_turns", None),
         }
+        if getattr(driver, "reasoning_effort", None):
+            limits[client]["reasoning_effort"] = driver.reasoning_effort
     # Device names and scenario literals must stay readable for report/resume.
     allowed = {device.name for device in inventory}
     secrets = [
