@@ -11,6 +11,7 @@ from dataclasses import replace
 from itertools import zip_longest
 from pathlib import Path
 
+from mechubbench.drops import UNGRADED_CELLS
 from mechubbench.drops.ledger import Row
 from mechubbench.matrix import _scrub
 
@@ -220,7 +221,14 @@ def render_note(row: Row, manifests: list[dict], reference: Row, *,
         "## Where it failed",
         "",
     ]
-    cells = [c for manifest in manifests for c in manifest.get("results", [])]
+    every_cell = [c for manifest in manifests for c in manifest.get("results", [])]
+    ungraded = sorted({
+        (c["test"], c.get("device")) for c in every_cell
+        if (c.get("test"), c.get("device")) in UNGRADED_CELLS
+    })  # fmt: skip
+    cells = [
+        c for c in every_cell if (c.get("test"), c.get("device")) not in UNGRADED_CELLS
+    ]
     excluded = [
         _excluded_item(c, secrets) for c in cells if c.get("verdict") == "infra_error"
     ]
@@ -229,4 +237,8 @@ def render_note(row: Row, manifests: list[dict], reference: Row, *,
     lines += items or [empty]
     lines += ["", f"{len(excluded)} cells excluded (lab error, not counted)."]
     lines += ["", *excluded] if excluded else []
+    if ungraded:
+        lines += ["", "Not graded for any model (Security Director Cloud manages "
+                  "the device's policies):", ""]
+        lines += [f"- **{test}** on {device}" for test, device in ungraded]
     return _scrub("\n".join(lines) + "\n", secrets)

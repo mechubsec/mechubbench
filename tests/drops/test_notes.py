@@ -143,6 +143,15 @@ def test_reasoning_effort_comes_from_the_manifests(row, reference):
     )
 
 
+def test_ungraded_cells_are_listed_apart_not_as_failures(row, reference):
+    ungraded = {**make_cell("hermes", "full_failure", reason="REFUSED-BY-SDC"),
+                "test": "safe-change-8080", "device": "bench-srx440"}  # fmt: skip
+    note = render_note(row, [{"results": [ungraded]}], reference, secrets=[])
+    assert "REFUSED-BY-SDC" not in note
+    assert "No graded cells." in note
+    assert note.endswith("- **safe-change-8080** on bench-srx440\n")
+
+
 def test_secret_spanning_truncation_boundary_never_leaks_a_prefix(row, reference):
     final = "y" * 288 + TOKEN + "tail"
     cells = [make_cell("hermes", "full_failure", final=final)]
