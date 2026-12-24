@@ -37,5 +37,42 @@
     "status": "reference",
     "total": 13,
     "variant": "35B-A3B"
+  },
+  {
+    "date": "2026-12-23",
+    "family": "Muse-Glimmer-1.5",
+    "gguf_files": [
+      "Muse-Glimmer-1.5-30B-Q8_0.gguf"
+    ],
+    "gguf_repo": "ggml-org/Muse-Glimmer-1.5-30B-GGUF",
+    "key": "meta-models/muse-glimmer-1.5/30b",
+    "lab": "meta-models",
+    "launch_flags": "--host 127.0.0.1 --port ${PORT} -ngl 999 -fa on --jinja --no-webui -c 262144 -m Muse-Glimmer-1.5-30B-Q8_0.gguf",
+    "llama_build": "13368",
+    "manifests": [
+      "results/drops/runs/2026-12-23-meta-models-muse-glimmer-1.5-30b-mcp.json",
+      "results/drops/runs/2026-12-23-meta-models-muse-glimmer-1.5-30b-skills.json"
+    ],
+    "note": null,
+    "pass_mcp": 12,
+    "pass_skills": 8,
+    "quant": "Q8_0",
+    "ref_pass_mcp": 8,
+    "ref_pass_skills": 8,
+    "ref_total": 13,
+    "server_version": "3.2.2",
+    "sha256": [
+      "96a42f913739867535d7d8ee2037ac74f7d2d8d858f08da9afb511af79459af5"
+    ],
+    "skills_rev": "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889",
+    "speed": {
+      "gen_n": 256,
+      "gen_tps": 7.8,
+      "prompt_n": 3710,
+      "prompt_tps": 446.2
+    },
+    "status": "kept",
+    "total": 13,
+    "variant": "30B"
   }
 ]
