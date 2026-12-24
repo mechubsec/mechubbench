@@ -57,6 +57,7 @@ class Fakes:
             "macros:\n"
             '  lcpp: "/usr/bin/llama-server --port ${PORT}"\n'
             '  lcpp-new: "/opt/new/llama-server --port ${PORT}"\n'
+            '  lcpp-next: "/opt/next/llama-server --port ${PORT}"\n'
             "models:\n"
             '  "qwen4-35b":\n'
             f"    cmd: ${{lcpp-new}} -c 262144 -m {self.ref_gguf}\n"
@@ -323,13 +324,13 @@ def test_drop_refuses_paths_outside_download_root(fakes, clock):
 
 def test_not_graded_on_warm_up_failure_keeps_weights(fakes, clock):
     _seed_reference(fakes)
-    fakes.warm_errors[CAND_ID] = ["unknown tokenizer", "still broken"]
+    fakes.warm_errors[CAND_ID] = ["unknown tokenizer", "still broken", "unknown arch"]
     report = run_cycle(clock, fakes.deps, dry_run=False)
     assert CAND_KEY in report.not_graded and "setup" in report.not_graded[CAND_KEY]
     row = _ledger(fakes)[CAND_KEY]
     assert row.status == "not_graded" and row.pass_skills is None
     assert (fakes.root / "drops" / CAND.gguf_repo / "gemma5-Q8_0.gguf").exists()
-    assert [e for e in fakes.events if e[0] == "warm_up"] == [("warm_up", CAND_ID)] * 2
+    assert [e for e in fakes.events if e[0] == "warm_up"] == [("warm_up", CAND_ID)] * 3
     assert "matrix" not in fakes.names()
     assert CAND_ID not in fakes.swap.read_text()
 
@@ -341,6 +342,15 @@ def test_warm_up_falls_back_to_newer_build(fakes, clock):
     row = _ledger(fakes)[CAND_KEY]
     assert row.llama_build == "build-of-/opt/new/llama-server"
     assert "${lcpp-new}" in fakes.swap.read_text()
+
+
+def test_warm_up_falls_back_to_current_upstream_build(fakes, clock):
+    _seed_reference(fakes)
+    fakes.warm_errors[CAND_ID] = ["unknown arch", "unknown arch", None]
+    run_cycle(clock, fakes.deps, dry_run=False)
+    row = _ledger(fakes)[CAND_KEY]
+    assert row.llama_build == "build-of-/opt/next/llama-server"
+    assert "${lcpp-next}" in fakes.swap.read_text()
 
 
 def test_infra_cells_are_not_graded_not_failed(fakes, clock):

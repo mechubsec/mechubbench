@@ -48,7 +48,9 @@ REF_MODEL = "qwen4-35b"
 REF_KEY = row_key("Qwen", "Qwen4", "35B-A3B")
 ARMS = {"hermes": "mcp", "hermes+skills": "skills"}  # client -> manifest suffix
 SKILLS_ARM = "hermes+skills"
-BINARIES = ("${lcpp}", "${lcpp-new}")  # packaged llama.cpp first, then the newer build
+# Packaged llama.cpp first, then the Unsloth build, then a current upstream
+# build for architectures both older ones lack (NemoChonk, 2026-12-24).
+BINARIES = ("${lcpp}", "${lcpp-new}", "${lcpp-next}")
 WATCH_DAYS = 60
 
 
