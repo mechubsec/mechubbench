@@ -132,6 +132,17 @@ def test_no_manifests_says_no_graded_cells(row, reference):
     assert "0 cells excluded (lab error, not counted)." in note
 
 
+def test_reasoning_effort_comes_from_the_manifests(row, reference):
+    pinned = [{"limits": {"hermes": {"reasoning_effort": "high"}}, "results": []}]
+    assert "- Reasoning effort: high\n" in render_note(
+        row, pinned, reference, secrets=[]
+    )
+    unpinned = [{"limits": {"hermes": {"max_turns": 30}}, "results": []}]
+    assert "- Reasoning effort: not pinned" in render_note(
+        row, unpinned, reference, secrets=[]
+    )
+
+
 def test_secret_spanning_truncation_boundary_never_leaks_a_prefix(row, reference):
     final = "y" * 288 + TOKEN + "tail"
     cells = [make_cell("hermes", "full_failure", final=final)]
