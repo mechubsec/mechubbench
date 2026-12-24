@@ -11,7 +11,6 @@ from dataclasses import replace
 from itertools import zip_longest
 from pathlib import Path
 
-from mechubbench.drops import REASONING_EFFORT
 from mechubbench.drops.ledger import Row
 from mechubbench.matrix import _scrub
 
@@ -156,6 +155,17 @@ def _excluded_item(cell: dict, secrets: list[str]) -> str:
     )
 
 
+def _reasoning_effort(manifests: list[dict]) -> str:
+    """The effort the runs recorded; runs before it was pinned record none."""
+    efforts = {
+        limits["reasoning_effort"]
+        for manifest in manifests
+        for limits in (manifest.get("limits") or {}).values()
+        if isinstance(limits, dict) and limits.get("reasoning_effort")
+    }
+    return ", ".join(sorted(efforts)) or "not pinned (the chat template's default)"
+
+
 def render_note(row: Row, manifests: list[dict], reference: Row, *,
                 secrets: list[str]) -> str:  # fmt: skip
     """Per-model Markdown note; all quoted text is scrubbed of ``secrets``.
@@ -186,7 +196,7 @@ def render_note(row: Row, manifests: list[dict], reference: Row, *,
         + (f"`{row.launch_flags}`" if row.launch_flags else "not recorded"),
         f"- Server version: {row.server_version}",
         f"- Skills revision: {row.skills_rev}",
-        f"- Reasoning effort: {REASONING_EFFORT}",
+        f"- Reasoning effort: {_reasoning_effort(manifests)}",
         "",
         "## Results",
         "",
