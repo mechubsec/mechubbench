@@ -52,13 +52,13 @@ match the reference.
 ## The lab
 
 Real Juniper hardware (SRX1600, SRX440 on Junos OS Evolved, SRX345, EX2300)
-plus a vSRX and a cSRX. Six scenarios in `scenarios/bench/` give 13 cells;
+plus a vSRX and a cSRX. Six scenarios in `scenarios/bench/` give 14 cells;
 12 are graded. Security Director Cloud manages the SRX440's policies, so the
-server refuses policy writes there: `srx-443-troubleshoot` on the SRX440 is
-excluded (`UNGRADED_CELLS`) because its fault cannot be planted, and
-`safe-change-8080` no longer runs on the SRX440 because no model can pass it.
-Runs from before 2026-12-24 include that cell; it is in `UNGRADED_CELLS`, so
-their totals are out of 12 too.
+server refuses policy writes there. Two SRX440 cells are in `UNGRADED_CELLS`
+and count for no model, past runs included: `srx-443-troubleshoot`, whose
+fault cannot be planted, and `safe-change-8080`, which no model can pass. Both
+still run, because editing a scenario changes the corpus hash and forces a
+fresh reference run.
 
 ## How a model is tested
 
