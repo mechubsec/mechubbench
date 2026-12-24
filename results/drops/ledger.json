@@ -35,7 +35,7 @@
       "prompt_tps": 953.5
     },
     "status": "reference",
-    "total": 13,
+    "total": 12,
     "variant": "35B-A3B"
   },
   {
@@ -59,7 +59,7 @@
     "quant": "Q8_0",
     "ref_pass_mcp": 8,
     "ref_pass_skills": 8,
-    "ref_total": 13,
+    "ref_total": 12,
     "server_version": "3.2.2",
     "sha256": [
       "96a42f913739867535d7d8ee2037ac74f7d2d8d858f08da9afb511af79459af5"
@@ -72,7 +72,7 @@
       "prompt_tps": 446.2
     },
     "status": "kept",
-    "total": 13,
+    "total": 12,
     "variant": "30B"
   }
 ]

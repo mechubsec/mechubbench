@@ -24,6 +24,7 @@ from pathlib import Path
 
 import yaml
 
+from mechubbench.drops import UNGRADED_CELLS
 from mechubbench.drops.fit import Pick, main_gguf, quant_of
 from mechubbench.drops.gate import decide
 from mechubbench.drops.ledger import (
@@ -47,9 +48,6 @@ REF_MODEL = "qwen4-35b"
 REF_KEY = row_key("Qwen", "Qwen4", "35B-A3B")
 ARMS = {"hermes": "mcp", "hermes+skills": "skills"}  # client -> manifest suffix
 SKILLS_ARM = "hermes+skills"
-# Security Director manages bench-srx440's policies, so the server refuses to
-# plant this fault there (user call 2026-12-21: skip it for every model).
-UNGRADED_CELLS = {("srx-443-troubleshoot", "bench-srx440")}
 BINARIES = ("${lcpp}", "${lcpp-new}")  # packaged llama.cpp first, then the newer build
 WATCH_DAYS = 60
 
