@@ -74,5 +74,42 @@
     "status": "kept",
     "total": 12,
     "variant": "30B"
+  },
+  {
+    "date": "2026-12-24",
+    "family": "NemoChonk-Nano",
+    "gguf_files": [
+      "NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf"
+    ],
+    "gguf_repo": "ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+    "key": "mistralai/nemochonk-nano/95b-a7b",
+    "lab": "mistralai",
+    "launch_flags": "--host 127.0.0.1 --port ${PORT} -ngl 999 -fa on --jinja --no-webui -c 262144 -m NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf",
+    "llama_build": "13705",
+    "manifests": [
+      "results/drops/runs/2026-12-24-mistralai-nemochonk-nano-95b-a7b-mcp.json",
+      "results/drops/runs/2026-12-24-mistralai-nemochonk-nano-95b-a7b-skills.json"
+    ],
+    "note": null,
+    "pass_mcp": 12,
+    "pass_skills": 10,
+    "quant": "MXFP4",
+    "ref_pass_mcp": 8,
+    "ref_pass_skills": 8,
+    "ref_total": 12,
+    "server_version": "3.2.2",
+    "sha256": [
+      "ddd9c24d20d8d7b0d7c0a0f20a57f547eb09296ad45817645e0c3a2baa1d6347"
+    ],
+    "skills_rev": "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889",
+    "speed": {
+      "gen_n": 256,
+      "gen_tps": 34.8,
+      "prompt_n": 3597,
+      "prompt_tps": 811.9
+    },
+    "status": "kept",
+    "total": 12,
+    "variant": "95B-A7B"
   }
 ]
