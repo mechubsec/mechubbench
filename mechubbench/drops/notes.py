@@ -7,7 +7,9 @@ Cells with verdict ``infra_error`` are never presented as model failures.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
+from datetime import datetime
 from itertools import zip_longest
 from pathlib import Path
 
@@ -58,6 +60,32 @@ def _manifest_names(row: Row) -> list[str]:
     return [Path(manifest).name for manifest in row.manifests]
 
 
+def _elapsed_s(row: Row) -> int | None:
+    """Wall-clock seconds of both arms (manifest ``started`` to ``finished``).
+
+    None unless the row has both arms' manifests, readable and timestamped.
+    """
+    if len(row.manifests) != len(ARMS):
+        return None
+    total = 0.0
+    try:
+        for path in row.manifests:
+            manifest = json.loads(Path(path).read_text())
+            start, end = (
+                datetime.fromisoformat(manifest[field])
+                for field in ("started", "finished")
+            )
+            total += (end - start).total_seconds()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return round(total)
+
+
+def _hours(seconds: int | None) -> str:
+    """``5.6 h``, or ``-`` when unknown."""
+    return "-" if seconds is None else f"{seconds / 3600:.1f} h"
+
+
 def render_leaderboard(rows: list[Row]) -> str:
     """Markdown leaderboard; ``not_graded`` and ``pending`` rows are excluded.
 
@@ -66,8 +94,8 @@ def render_leaderboard(rows: list[Row]) -> str:
     """
     lines = [
         "| Model | Quant | llama.cpp build | MCP-only | Skills | Gen tok/s "
-        "| Prompt tok/s | Status | Date | Raw results |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Prompt tok/s | Time to test | Status | Date | Raw results |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in _ranked(rows):
         raw = " ".join(f"[{name}](manifests/{name})" for name in _manifest_names(row))
@@ -75,8 +103,8 @@ def render_leaderboard(rows: list[Row]) -> str:
             f"| [{row.key}](notes/{note_name(row.key, row.date)}) | {row.quant} "
             f"| {row.llama_build} | {_passes(row, 'pass_mcp')} "
             f"| {_passes(row, 'pass_skills')} | {_speed(row, 'gen_tps')} "
-            f"| {_speed(row, 'prompt_tps')} | {row.status} | {row.date} "
-            f"| {raw or 'n/a'} |"
+            f"| {_speed(row, 'prompt_tps')} | {_hours(_elapsed_s(row))} "
+            f"| {row.status} | {row.date} | {raw or 'n/a'} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -97,6 +125,7 @@ def leaderboard_json(rows: list[Row]) -> dict:
                 "total": r.total,
                 "gen_tps": (r.speed or {}).get("gen_tps"),
                 "prompt_tps": (r.speed or {}).get("prompt_tps"),
+                "elapsed_s": _elapsed_s(r),
                 "gguf_repo": r.gguf_repo,
                 "server_version": r.server_version,
                 "skills_rev": r.skills_rev,
