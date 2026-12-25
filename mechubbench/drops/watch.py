@@ -20,6 +20,7 @@ LAB_ALLOWLIST = [
     "openai",
     "zai-org",
     "moonshotai",
+    "ornith-ai",  # Ornith: own training on Qwen3.5 (user call 2026-12-25)
 ]
 NON_CHAT_WORDS = ("embed", "rerank", "vision", "image", "diffusion")
 # Short modality tokens only count as whole name parts (Qwen4-VL-32B, *-TTS, *-OCR).

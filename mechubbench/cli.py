@@ -10,7 +10,7 @@ import signal
 import subprocess
 import sys
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import jsonschema
@@ -716,7 +716,8 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         corpus_sha=matrix.corpus_content_sha,
         skills_rev=lambda: _skills_rev(skills_dir),
         find_candidates=lambda since, known, fits, problems: watch.find_candidates(
-            since, known, http, fits=fits, problems=problems, only=args.only
+            args.since.isoformat() if args.since else since,
+            known, http, fits=fits, problems=problems, only=args.only,
         ),
         pick=pick,
         download=lambda c, chosen: swap.download(c, chosen, Path(args.download_root)),
@@ -753,6 +754,9 @@ def cmd_drops_run(args: argparse.Namespace) -> int:
     _configure_logging()
     if args.quant and not args.only:
         logger.error("drops: --quant needs --only")
+        return 2
+    if args.since and not args.only:
+        logger.error("drops: --since needs --only")
         return 2
     signal.signal(signal.SIGTERM, _exit_on_sigterm)
     try:
@@ -955,6 +959,10 @@ def build_parser() -> argparse.ArgumentParser:
     drops_run.add_argument(
         "--quant", choices=fit.QUANT_ORDER,
         help="Use this quant instead of the best that fits (needs --only)")  # fmt: skip
+    drops_run.add_argument(
+        "--since", metavar="YYYY-MM-DD", type=date.fromisoformat,
+        help="Look back to this release date instead of 60 days (needs --only)",
+    )
     drops_run.add_argument(
         "--ignore-quiet-hours", action="store_true",
         help="Keep launching cells from 00:30 to 04:00 (only when nothing else runs)",

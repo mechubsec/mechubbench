@@ -434,6 +434,19 @@ def test_cli_quant_without_only_is_refused():
     assert cli.cmd_drops_run(args) == 2
 
 
+def test_cli_since_needs_only_and_a_date():
+    from datetime import date
+
+    from mechubbench import cli
+
+    parser = cli.build_parser()
+    args = parser.parse_args(["drops", "run", "--since", "2026-10-01"])
+    assert args.since == date(2026, 10, 1)
+    assert cli.cmd_drops_run(args) == 2
+    with pytest.raises(SystemExit):
+        parser.parse_args(["drops", "run", "--since", "Oct 1"])
+
+
 def test_partial_manifest_from_older_server_starts_over(fakes, clock):
     _seed_reference(fakes)
     clock.now = clock_at("00:00")

@@ -82,7 +82,8 @@ fresh reference run.
 
 ## Which models are picked
 
-- Labs in `watch.LAB_ALLOWLIST`, released in the last 60 days, with a GGUF
+- Labs in `watch.LAB_ALLOWLIST` (ornith-ai counts: it does its own training
+  on Qwen3.5), released in the last 60 days, with a GGUF
   repo (ggml-org, the lab, then unsloth). Derivatives (abliterated, merges,
   distills, fine-tunes) and non-chat models are skipped.
 - Models whose name gives a size under 9B are skipped (`MIN_BILLIONS`); MoE
@@ -90,7 +91,7 @@ fresh reference run.
 - Draft and projector files (`mmproj`, `mtp-`, `dflash-`, `dspark-`, `draft`)
   are never taken as the model.
 - `--only REPO` limits a run to one source repo; `--quant` forces a quant and
-  needs `--only`.
+  `--since YYYY-MM-DD` looks back further than 60 days; both need `--only`.
 
 ## Gate
 
