@@ -1,5 +1,6 @@
 """Tests for the bench guard: drift check, baseline capture and restore."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -24,6 +25,11 @@ FIXTURES = Path(__file__).parent / "fixtures" / "guard"
 def _device_of(arguments):
     return arguments.get("router_name") or arguments.get("device")
 
+
+
+def _fp(config: str) -> str:
+    """The fingerprint fetch_config_fingerprint gives a device rendering ``config``."""
+    return "sha256:" + hashlib.sha256(config.encode()).hexdigest()
 
 class FakeDevice:
     """One Junos device: commit history (newest first) and its configs."""
@@ -71,11 +77,9 @@ class FakeMCP:
     def call_tool(self, tool_name, arguments, truncate=True):
         self.calls.append((tool_name, arguments))
         device = self.devices[_device_of(arguments)] if _device_of(arguments) else None
-        if tool_name == "get_junos_candidate_fingerprint":
-            return {
-                "device": _device_of(arguments),
-                "candidate_fingerprint": device.config,
-            }
+        if tool_name == "get_junos_config":
+            assert arguments["format"] == "set" and truncate is False
+            return device.config
         if tool_name == "execute_junos_command":
             assert arguments["command"] == "show system commit"
             assert truncate is False
@@ -143,7 +147,7 @@ def _setup(device_name="bench-srx345", change_sets=None):
 
 def test_capture_baseline_reads_fingerprint_and_top_commit():
     device, _, baseline = _setup()
-    assert baseline == Baseline("bench-srx345", "base", device.history[0][0])
+    assert baseline == Baseline("bench-srx345", _fp("base"), device.history[0][0])
 
 
 def test_commits_since_lists_newer_entries():
@@ -260,8 +264,8 @@ def test_restore_readonly_noop():
     mcp.calls.clear()
     restore(mcp, baseline)
     assert mcp.names("rollback_config") == []
-    assert mcp.names("get_junos_candidate_fingerprint") == [
-        "get_junos_candidate_fingerprint"
+    assert mcp.names("get_junos_config") == [
+        "get_junos_config"
     ]
 
 
@@ -291,7 +295,7 @@ def test_restore_discards_dirty_candidate_before_fingerprint():
     assert device.config == "base"
     order = [name for name, _ in mcp.calls if name != "execute_junos_command"]
     assert order[-3:] == [
-        "rollback_config", "discard_candidate", "get_junos_candidate_fingerprint"
+        "rollback_config", "discard_candidate", "get_junos_config"
     ]
 
 
@@ -363,7 +367,7 @@ def _inventory(*names):
 
 def test_check_golden_reports_drift():
     mcp = FakeMCP({"bench-srx1600": FakeDevice("g1"), "bench-srx345": FakeDevice("x")})
-    golden = {"bench-srx1600": "g1", "bench-srx345": "g2"}
+    golden = {"bench-srx1600": _fp("g1"), "bench-srx345": "g2"}
     inventory = _inventory("bench-srx1600", "bench-srx345")
     assert check_golden(mcp, inventory, golden) == ["bench-srx345"]
 
@@ -377,7 +381,7 @@ def test_record_golden_writes_fingerprints(tmp_path):
     mcp = FakeMCP({"bench-ex2300": FakeDevice("g1"), "bench-csrx": FakeDevice("g2")})
     path = tmp_path / "golden.json"
     record_golden(mcp, _inventory("bench-ex2300", "bench-csrx"), path)
-    assert json.loads(path.read_text()) == {"bench-csrx": "g2", "bench-ex2300": "g1"}
+    assert json.loads(path.read_text()) == {"bench-csrx": _fp("g2"), "bench-ex2300": _fp("g1")}
 
 
 def test_real_commit_history_fixture_parses():
@@ -388,7 +392,7 @@ def test_real_commit_history_fixture_parses():
         def call_tool(self, tool_name, arguments, truncate=True):
             if tool_name == "execute_junos_command":
                 return output
-            return {"candidate_fingerprint": "fp"}
+            return "set system host-name bench-srx440"
 
     baseline = capture_baseline(RealOutput(), "bench-srx440")
     assert baseline.top_commit == "2026-11-25 23:24:48 UTC by netconf via cli"

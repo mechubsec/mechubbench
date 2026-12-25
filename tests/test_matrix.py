@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 import pytest
@@ -360,9 +361,9 @@ def test_cli_matrix_record_golden_writes_fingerprints_only(tmp_path, monkeypatch
         def __init__(self, endpoint, token):
             assert token == "operator-secret"
 
-        def call_tool(self, name, arguments):
-            assert name == "get_junos_candidate_fingerprint"
-            return {"candidate_fingerprint": f"fp-{arguments['device']}"}
+        def call_tool(self, name, arguments, truncate=True):
+            assert name == "get_junos_config"
+            return f"set system host-name {arguments['device']}"
 
     monkeypatch.setattr(cli.runner, "MCPClient", FakeOperator)
     monkeypatch.setattr(cli.matrix, "run_matrix", lambda *a, **k: pytest.fail())
@@ -375,7 +376,8 @@ def test_cli_matrix_record_golden_writes_fingerprints_only(tmp_path, monkeypatch
     ])  # fmt: skip
     assert args.func(args) == 0
     recorded = json.loads(golden.read_text())
-    assert recorded["bench-srx440"] == "fp-bench-srx440"
+    expected = hashlib.sha256(b"set system host-name bench-srx440").hexdigest()
+    assert recorded["bench-srx440"] == f"sha256:{expected}"
     assert len(recorded) == 6
     assert "operator-secret" not in golden.read_text()
 

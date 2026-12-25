@@ -2505,36 +2505,44 @@ class TestStagedPayloadCapture:
 class TestCommittedResidueCheck:
     """Teardown verifies the config fingerprint returns to the pre-setup baseline."""
 
-    def _mcp_with_fp(self, fingerprint):
+    BASE = "set system host-name d\nset system root-authentication encrypted-password [REDACTED]\n"
+
+    def _fp(self, text):
+        import hashlib
+        return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
+
+    def _mcp_with_config(self, text):
         mcp = Mock()
-        mcp.call_tool.return_value = {"device": "d", "candidate_fingerprint": fingerprint}
+        mcp.call_tool.return_value = text
         return mcp
 
     def test_matching_fingerprint_passes(self):
-        mcp = self._mcp_with_fp("sha256:base")
-        runner.verify_baseline_restored(mcp, "d", "sha256:base", "residue-test")
+        mcp = self._mcp_with_config(self.BASE)
+        runner.verify_baseline_restored(mcp, "d", self._fp(self.BASE), "residue-test")
         mcp.call_tool.assert_called_once_with(
-            "get_junos_candidate_fingerprint", {"device": "d"}
+            "get_junos_config", {"device": "d", "format": "set"}, truncate=False
         )
 
     def test_mismatched_fingerprint_aborts(self):
         import pytest
-        mcp = self._mcp_with_fp("sha256:DIFFERENT")
+        mcp = self._mcp_with_config(self.BASE + "set security policies x\n")
         with pytest.raises(RuntimeError, match="committed residue"):
-            runner.verify_baseline_restored(mcp, "d", "sha256:base", "residue-test")
+            runner.verify_baseline_restored(mcp, "d", self._fp(self.BASE), "residue-test")
+
+    def test_redacted_password_rotation_is_not_residue(self):
+        # The server redacts secret values, so a rotated root password renders
+        # the same set lines and the same fingerprint.
+        before = runner.fetch_config_fingerprint(self._mcp_with_config(self.BASE), "d")
+        after = runner.fetch_config_fingerprint(self._mcp_with_config(self.BASE), "d")
+        assert before == after == self._fp(self.BASE)
 
     def test_missing_baseline_skips_check(self):
         mcp = Mock()
         runner.verify_baseline_restored(mcp, "d", None, "residue-test")
         mcp.call_tool.assert_not_called()
 
-    def test_string_result_is_parsed(self):
-        import json as jsonlib
-        mcp = Mock()
-        mcp.call_tool.return_value = jsonlib.dumps(
-            {"device": "d", "candidate_fingerprint": "sha256:base"}
-        )
-        runner.verify_baseline_restored(mcp, "d", "sha256:base", "residue-test")
+    def test_empty_config_is_unavailable(self):
+        assert runner.fetch_config_fingerprint(self._mcp_with_config("  \n"), "d") is None
 
     def test_fetch_fingerprint_tolerates_mcp_error(self):
         mcp = Mock()

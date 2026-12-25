@@ -70,7 +70,9 @@ fresh reference run.
   grades another.
 - Each attempt starts from a recorded baseline: faults are planted, scenario
   warm-up steps run (`warm_up` in the scenario), and afterwards the device is
-  rolled back and its config fingerprint checked. Lab errors are recorded as
+  rolled back and its config fingerprint checked. The fingerprint hashes the
+  committed config as `set` lines with every secret redacted by the server, so
+  a root password rotated by another tool is not drift. Lab errors are recorded as
   `infra_error` and excluded, never counted as a model failure.
 - Speed is measured separately with llama.cpp: a 3,624-token prompt and 256
   generated tokens.
