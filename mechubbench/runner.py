@@ -5,6 +5,7 @@ Network and LLM interactions isolated here, injectable for testing.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import time
@@ -1366,26 +1367,24 @@ def prepare_setup_config(setup: str, device: str) -> str:
 
 
 def fetch_config_fingerprint(mcp_client, device: str) -> str | None:
-    """Fetch the device's candidate config fingerprint, or None if unavailable.
+    """Fingerprint the device's committed config, or None if unavailable.
 
-    On a clean device the candidate equals the running config, so this is the
-    committed-config identity used for residue detection.
+    It hashes the server's ``set`` rendering, in which every secret value
+    (root and user passwords, keys) is already ``[REDACTED]``: another tool
+    rotating a password is not lab drift (user call 2026-12-24). Uncommitted
+    candidate edits are not seen; restore discards the candidate first.
     """
     try:
-        fp_result = mcp_client.call_tool(
-            "get_junos_candidate_fingerprint", {"device": device}
+        config = mcp_client.call_tool(
+            "get_junos_config", {"device": device, "format": "set"}, truncate=False
         )
     except MCPError as e:
         logger.warning(f"Config fingerprint unavailable for {device}: {e}")
         return None
-    if isinstance(fp_result, str):
-        try:
-            fp_result = json.loads(fp_result)
-        except json.JSONDecodeError:
-            return None
-    if isinstance(fp_result, dict):
-        return fp_result.get("candidate_fingerprint")
-    return None
+    text = config if isinstance(config, str) else json.dumps(config, sort_keys=True)
+    if not text.strip():
+        return None
+    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
 
 
 def verify_baseline_restored(mcp_client, device: str, baseline_fingerprint: str | None, scenario_id: str) -> None:
