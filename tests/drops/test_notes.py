@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -272,3 +273,60 @@ def test_excluded_reason_scrubbed_before_truncation(row, reference):
     cell = make_cell("hermes", "infra_error", reason="z" * 290 + TOKEN)
     note = render_note(row, [{"results": [cell]}], reference, secrets=[TOKEN])
     assert all(TOKEN[:n] not in note for n in range(6, len(TOKEN) + 1))
+
+
+def _arm_file(path, started, finished, **extra):
+    path.write_text(json.dumps({"started": started, "finished": finished, **extra}))
+    return str(path)
+
+
+@pytest.mark.parametrize(
+    "name,extra,expected",
+    [
+        ("skills.json", {}, 14400),
+        ("skills.json", {"paused_s": 600}, 13800),
+        ("2026-12-22T1233-qwen-qwen4-35b-a3b-skills.json", {}, 14400 - 12725),
+    ],
+)
+def test_time_to_test_excludes_pauses(tmp_path, name, extra, expected):
+    times = ("2026-12-20T01:00:00+00:00", "2026-12-20T03:00:00+00:00")
+    row = make_row()
+    row.manifests = [
+        _arm_file(tmp_path / "mcp.json", *times),
+        _arm_file(tmp_path / name, *times, **extra),
+    ]
+    assert leaderboard_json([row])["rows"][0]["elapsed_s"] == expected
+
+
+def test_time_to_test_sums_both_arms(tmp_path):
+    row = make_row()
+    row.manifests = [
+        _arm_file(tmp_path / "mcp.json", "2026-12-20T01:00:00+00:00",
+                  "2026-12-20T03:00:00.400000+00:00"),
+        _arm_file(tmp_path / "skills.json", "2026-12-20T05:00:00+00:00",
+                  "2026-12-20T08:36:00+00:00"),
+    ]  # fmt: skip
+    [site_row] = leaderboard_json([row])["rows"]
+    assert site_row["elapsed_s"] == 20160  # the gap between arms is not counted
+    header, _, line = render_leaderboard([row]).splitlines()
+    assert "| Prompt tok/s | Time to test | Status |" in header
+    assert "| 210.25 | 5.6 h | kept |" in line
+
+
+@pytest.mark.parametrize(
+    "second", [None, "{}", '{"started": "2026-12-20T05:00:00+00:00", "finished": null}',
+               "not json"],
+)  # fmt: skip
+def test_time_to_test_is_unknown_without_both_arms_timed(tmp_path, second):
+    first = _arm_file(tmp_path / "mcp.json", "2026-12-20T01:00:00+00:00",
+                      "2026-12-20T03:00:00+00:00")  # fmt: skip
+    other = tmp_path / "skills.json"
+    if second is not None:  # None: the file is missing
+        other.write_text(second)
+    row = make_row()
+    row.manifests = [first, str(other)]
+    assert leaderboard_json([row])["rows"][0]["elapsed_s"] is None
+    assert "| 210.25 | - | kept |" in render_leaderboard([row])
+    for manifests in ([], [first]):
+        row.manifests = manifests
+        assert leaderboard_json([row])["rows"][0]["elapsed_s"] is None

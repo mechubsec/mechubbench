@@ -315,7 +315,8 @@ def run_matrix(
             not the server; recorded in the manifest.
         should_continue: Checked before every attempt; when it returns
             False the manifest is written unfinished (``finished`` None) and
-            the run returns, ready for ``resume``.
+            the run returns, ready for ``resume``. The time from then to the
+            resume is added to the manifest's ``paused_s``.
 
     Returns:
         The (unredacted) manifest dict.
@@ -346,6 +347,11 @@ def run_matrix(
                     f"manifest has {manifest.get(field)!r}"
                 )
         manifest["finished"] = None
+        manifest.setdefault("paused_s", 0)
+        paused_at = manifest.pop("paused_at", None)
+        if paused_at:  # quiet hours: the run exited, this resume ends the wait
+            wait = datetime.fromisoformat(_now()) - datetime.fromisoformat(paused_at)
+            manifest["paused_s"] += round(wait.total_seconds())
         for cell in manifest["results"]:
             if cell["verdict"] == "infra_error":
                 cell["verdict"], cell["infra_errors"] = None, 0
@@ -353,7 +359,8 @@ def run_matrix(
         manifest = {"schema_version": 2, "run_id": str(uuid.uuid4()),
                     "server_version": server_version, "corpus_git_sha": corpus_sha,
                     "corpus_content_sha": content_sha,
-                    "started": _now(), "finished": None, "results": []}  # fmt: skip
+                    "started": _now(), "finished": None, "paused_s": 0,
+                    "results": []}  # fmt: skip
         if server_version_overridden:
             manifest["server_version_overridden"] = True
     drifted = check_golden(operator_mcp, inventory, golden)
@@ -413,6 +420,7 @@ def _run_entries(manifest, entries, scenarios, inventory, bench, manifest_path,
             cell = _find_cell(manifest, _key(client, model, scenario, device))
             while (verdict := _verdict(cell)) is None:
                 if should_continue is not None and not should_continue():
+                    manifest["paused_at"] = _now()
                     return
                 attempt_number = len(_counted(cell)) + 1
                 bench.attempt(cell, scenario, device, driver, attempt_number)
