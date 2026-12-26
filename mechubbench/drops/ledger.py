@@ -41,6 +41,7 @@ class Row:
     ref_pass_mcp: int | None = None  # reference counts this row was gated against
     ref_pass_skills: int | None = None
     ref_total: int | None = None
+    skills_version: str = ""  # ``git describe --tags`` at run time
 
 
 def row_key(lab: str, family: str, variant: str) -> str:

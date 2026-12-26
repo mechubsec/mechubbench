@@ -55,10 +55,14 @@ def test_old_rows_without_new_fields_still_load(tmp_path):
     from dataclasses import asdict
 
     old = asdict(_row("a", "2026-01-01"))
-    for new_field in ("launch_flags", "ref_pass_mcp", "ref_pass_skills", "ref_total"):
+    for new_field in (
+        "launch_flags", "ref_pass_mcp", "ref_pass_skills", "ref_total",
+        "skills_version",
+    ):
         old.pop(new_field, None)
     path = tmp_path / "ledger.json"
     path.write_text(json.dumps([old]))
     [row] = load_ledger(path)
     assert row.launch_flags == ""
+    assert row.skills_version == ""
     assert (row.ref_pass_mcp, row.ref_pass_skills, row.ref_total) == (None, None, None)

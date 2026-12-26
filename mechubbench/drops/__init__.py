@@ -17,3 +17,7 @@ UNGRADED_CELLS = {
 # Quiet-hours seconds of arms run before manifests recorded ``paused_s``.
 # Source: strix run log, quiet-hours pause 2026-12-23 00:33:14 to 04:05:19 EST.
 PAUSED_ARMS = {"2026-12-22T1233-qwen-qwen4-35b-a3b-skills.json": 12725}
+
+# Skills version of runs recorded before rows stored ``skills_version``, by
+# ``skills_rev``: the fwskillsshare tag at that commit.
+SKILLS_VERSIONS = {"983f82e2ec9ed9ed6c87e962ee51eed8e21b0889": "v1.16.1"}
