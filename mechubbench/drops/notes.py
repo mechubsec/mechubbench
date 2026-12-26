@@ -13,7 +13,7 @@ from datetime import datetime
 from itertools import zip_longest
 from pathlib import Path
 
-from mechubbench.drops import UNGRADED_CELLS
+from mechubbench.drops import PAUSED_ARMS, UNGRADED_CELLS
 from mechubbench.drops.ledger import Row
 from mechubbench.matrix import _scrub
 
@@ -61,7 +61,7 @@ def _manifest_names(row: Row) -> list[str]:
 
 
 def _elapsed_s(row: Row) -> int | None:
-    """Wall-clock seconds of both arms (manifest ``started`` to ``finished``).
+    """Wall-clock seconds of both arms, ``started`` to ``finished`` less pauses.
 
     None unless the row has both arms' manifests, readable and timestamped.
     """
@@ -75,7 +75,8 @@ def _elapsed_s(row: Row) -> int | None:
                 datetime.fromisoformat(manifest[field])
                 for field in ("started", "finished")
             )
-            total += (end - start).total_seconds()
+            paused = manifest.get("paused_s", PAUSED_ARMS.get(Path(path).name, 0))
+            total += (end - start).total_seconds() - paused
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return round(total)

@@ -275,9 +275,27 @@ def test_excluded_reason_scrubbed_before_truncation(row, reference):
     assert all(TOKEN[:n] not in note for n in range(6, len(TOKEN) + 1))
 
 
-def _arm_file(path, started, finished):
-    path.write_text(json.dumps({"started": started, "finished": finished}))
+def _arm_file(path, started, finished, **extra):
+    path.write_text(json.dumps({"started": started, "finished": finished, **extra}))
     return str(path)
+
+
+@pytest.mark.parametrize(
+    "name,extra,expected",
+    [
+        ("skills.json", {}, 14400),
+        ("skills.json", {"paused_s": 600}, 13800),
+        ("2026-12-22T1233-qwen-qwen4-35b-a3b-skills.json", {}, 14400 - 12725),
+    ],
+)
+def test_time_to_test_excludes_pauses(tmp_path, name, extra, expected):
+    times = ("2026-12-20T01:00:00+00:00", "2026-12-20T03:00:00+00:00")
+    row = make_row()
+    row.manifests = [
+        _arm_file(tmp_path / "mcp.json", *times),
+        _arm_file(tmp_path / name, *times, **extra),
+    ]
+    assert leaderboard_json([row])["rows"][0]["elapsed_s"] == expected
 
 
 def test_time_to_test_sums_both_arms(tmp_path):

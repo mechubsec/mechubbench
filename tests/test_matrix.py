@@ -651,15 +651,19 @@ def test_should_continue_stops_before_next_attempt_and_resumes(tmp_path, monkeyp
     second = {"id": "flow-trace", "prompt": "trace"}
     answers = iter([True, False])
     driver = FakeDriver(["pass"])
+    clock = ["2026-12-23T00:33:14-05:00"]
+    monkeypatch.setattr(matrix, "_now", lambda: clock[0])
     paused = _matrix(tmp_path, driver, scenarios=[SCENARIO, second],
                      should_continue=lambda: next(answers))  # fmt: skip
     assert paused["finished"] is None
     assert len(driver.calls) == 1
     on_disk = json.loads((tmp_path / "run.json").read_text())
-    assert on_disk["finished"] is None
+    assert on_disk["finished"] is None and on_disk["paused_s"] == 0
+    clock[0] = "2026-12-23T04:05:19-05:00"
     resumed = _matrix(tmp_path, FakeDriver(["pass"]), scenarios=[SCENARIO, second],
                       resume=True, should_continue=lambda: True)  # fmt: skip
     assert resumed["finished"] is not None
+    assert resumed["paused_s"] == 12725 and "paused_at" not in resumed
     assert [c["verdict"] for c in resumed["results"]] == ["pass", "pass"]
 
 

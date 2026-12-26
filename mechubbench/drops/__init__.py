@@ -13,3 +13,7 @@ UNGRADED_CELLS = {
     ("srx-443-troubleshoot", "bench-srx440"),
     ("safe-change-8080", "bench-srx440"),
 }
+
+# Quiet-hours seconds of arms run before manifests recorded ``paused_s``.
+# Source: strix run log, quiet-hours pause 2026-12-23 00:33:14 to 04:05:19 EST.
+PAUSED_ARMS = {"2026-12-22T1233-qwen-qwen4-35b-a3b-skills.json": 12725}
