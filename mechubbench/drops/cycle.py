@@ -78,6 +78,7 @@ class CycleDeps:
     server_version: Callable[[], str]
     corpus_sha: Callable[[], str]
     skills_rev: Callable[[], str]
+    skills_version: Callable[[], str]
     # (since, known keys, fits, problems): per-author Hub failures go to problems
     find_candidates: Callable[[str, set[str], Callable, list[str]], list[Candidate]]
     pick: Callable[[Candidate], Pick | None]
@@ -373,6 +374,7 @@ class _Cycle:
             self.server_version = self.deps.server_version()
             self.corpus_sha = self.deps.corpus_sha()
             self.skills_rev = self.deps.skills_rev()
+            self.skills_version = self.deps.skills_version()
             self._reference()
             if reference_only:
                 return
@@ -467,7 +469,7 @@ class _Cycle:
             pass_mcp=results["hermes"][0], pass_skills=results[SKILLS_ARM][0],
             total=results[SKILLS_ARM][1], speed=None, status="reference",
             manifests=[str(p) for p in paths.values()], downloaded_paths=[],
-            note=None, launch_flags=flags,
+            note=None, launch_flags=flags, skills_version=self.skills_version,
         )  # fmt: skip
         self._put(row)  # saved before the probe: a pause there keeps the arms
         self.report.graded.append(REF_KEY)
@@ -512,6 +514,7 @@ class _Cycle:
             skills_rev=self.skills_rev, pass_mcp=None, pass_skills=None, total=0,
             speed=None, status="pending", manifests=[],
             downloaded_paths=[str(p) for p in paths], note=None,
+            skills_version=self.skills_version,
         )  # fmt: skip
         self._put(row, changed=False)
         row.sha256 = [self.deps.sha256(Path(p)) for p in paths]
@@ -551,6 +554,7 @@ class _Cycle:
         row.pass_skills, row.total = results[SKILLS_ARM]
         row.manifests = [str(p) for p in paths.values()]
         row.server_version, row.skills_rev = self.server_version, self.skills_rev
+        row.skills_version = self.skills_version
         if row.speed is None:
             row.speed = self._speed(model_id)
         reference = self._row(REF_KEY)

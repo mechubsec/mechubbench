@@ -72,6 +72,7 @@ class Fakes:
             server_version=lambda: self.server,
             corpus_sha=lambda: self.corpus,
             skills_rev=lambda: "skills1",
+            skills_version=lambda: "v1.0.0",
             find_candidates=self._find,
             pick=lambda c: Pick("Q8_0", [f"{c.family}-Q8_0.gguf"], 10),
             download=self._download,
@@ -725,3 +726,32 @@ def test_arm_result_ignores_the_sd_managed_cell():
     assert cycle._arm_result(manifest, "hermes") == (1, 1)
     manifest["results"][1]["device"] = "bench-srx345"
     assert "infra" in cycle._arm_result(manifest, "hermes")
+
+
+def test_new_rows_record_the_skills_version(fakes, clock):
+    run_cycle(clock, fakes.deps, dry_run=False)
+    rows = load_ledger(fakes.deps.ledger_path)
+    assert len(rows) > 1
+    assert {row.skills_version for row in rows} == {"v1.0.0"}
+
+
+def test_skills_version_is_the_git_tag_else_empty(tmp_path):
+    import subprocess
+
+    from mechubbench.cli import _skills_version
+
+    def git(*args):
+        subprocess.run(
+            ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c",
+             "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+             "-c", "tag.gpgsign=false", *args],
+            check=True, capture_output=True,
+        )  # fmt: skip
+
+    skills_dir = tmp_path / "skills"
+    skills_dir.mkdir()
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "one")
+    assert _skills_version(skills_dir) == ""
+    git("tag", "-a", "v1.2.3", "-m", "v1.2.3")
+    assert _skills_version(skills_dir) == "v1.2.3"

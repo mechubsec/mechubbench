@@ -13,7 +13,7 @@ from datetime import datetime
 from itertools import zip_longest
 from pathlib import Path
 
-from mechubbench.drops import PAUSED_ARMS, UNGRADED_CELLS
+from mechubbench.drops import PAUSED_ARMS, SKILLS_VERSIONS, UNGRADED_CELLS
 from mechubbench.drops.ledger import Row
 from mechubbench.matrix import _scrub
 
@@ -28,6 +28,15 @@ def _passes(row: Row, field: str) -> str:
     """``passed/total`` for an arm, or ``not graded`` when it has no count."""
     value = getattr(row, field)
     return "not graded" if value is None else f"{value}/{row.total}"
+
+
+def _skills_version(row: Row) -> str:
+    """Recorded skills tag, else the known tag of ``skills_rev``, else its short sha."""
+    return (
+        row.skills_version
+        or SKILLS_VERSIONS.get(row.skills_rev)
+        or row.skills_rev[:7]
+    )
 
 
 def _speed(row: Row, field: str) -> str:
@@ -94,16 +103,17 @@ def render_leaderboard(rows: list[Row]) -> str:
     raw results to the manifests its numbers come from.
     """
     lines = [
-        "| Model | Quant | llama.cpp build | MCP-only | Skills | Gen tok/s "
-        "| Prompt tok/s | Time to test | Status | Date | Raw results |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Model | Quant | llama.cpp build | MCP-only | Skills | Skills version "
+        "| Gen tok/s | Prompt tok/s | Time to test | Status | Date | Raw results |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in _ranked(rows):
         raw = " ".join(f"[{name}](manifests/{name})" for name in _manifest_names(row))
         lines.append(
             f"| [{row.key}](notes/{note_name(row.key, row.date)}) | {row.quant} "
             f"| {row.llama_build} | {_passes(row, 'pass_mcp')} "
-            f"| {_passes(row, 'pass_skills')} | {_speed(row, 'gen_tps')} "
+            f"| {_passes(row, 'pass_skills')} | {_skills_version(row)} "
+            f"| {_speed(row, 'gen_tps')} "
             f"| {_speed(row, 'prompt_tps')} | {_hours(_elapsed_s(row))} "
             f"| {row.status} | {row.date} | {raw or 'n/a'} |"
         )
@@ -130,6 +140,7 @@ def leaderboard_json(rows: list[Row]) -> dict:
                 "gguf_repo": r.gguf_repo,
                 "server_version": r.server_version,
                 "skills_rev": r.skills_rev,
+                "skills_version": _skills_version(r),
                 "llama_build": r.llama_build,
                 "manifests": _manifest_names(r),
             }

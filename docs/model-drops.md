@@ -23,7 +23,7 @@ good at tool calling and at using skills. It started in December 2026.
 | Inference | llama.cpp, Vulkan backend (RADV), behind llama-swap; `-ngl 999 -fa on --jinja` |
 | Agent | Hermes Agent 1.0.6 |
 | MCP server | rustjunosmcp 3.2.2 |
-| Skills | fwskillsshare, preloaded in the skills arm |
+| Skills | fwskillsshare, preloaded in the skills arm; each row records `skills_rev` and its `git describe --tags` as `skills_version` (rows older than the field: `SKILLS_VERSIONS`, else the short sha). Skills scores compare only within one version |
 | Reasoning effort | `high` for every model (`REASONING_EFFORT` in `mechubbench/drops/__init__.py`); a template that rejects `high` fails warm-up and the model is not graded |
 
 Per model, the note in `results/drops/notes/` records the GGUF repo and files,

@@ -627,6 +627,17 @@ def _skills_rev(skills_dir: Path) -> str:
         return "unknown"
 
 
+def _skills_version(skills_dir: Path) -> str:
+    """``git describe --tags`` of that checkout; empty when it has no usable tag."""
+    try:
+        return subprocess.run(
+            ["git", "-C", str(skills_dir.parent), "describe", "--tags"],
+            capture_output=True, text=True, check=True, timeout=30,
+        ).stdout.strip()  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def _file_sha256(path: Path) -> str:
     """SHA-256 from the download sidecar when present, else hashed now."""
     sidecar = Path(f"{path}.sha256")
@@ -715,6 +726,7 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
         server_version=server_version,
         corpus_sha=matrix.corpus_content_sha,
         skills_rev=lambda: _skills_rev(skills_dir),
+        skills_version=lambda: _skills_version(skills_dir),
         find_candidates=lambda since, known, fits, problems: watch.find_candidates(
             args.since.isoformat() if args.since else since,
             known, http, fits=fits, problems=problems, only=args.only,

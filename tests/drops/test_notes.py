@@ -330,3 +330,21 @@ def test_time_to_test_is_unknown_without_both_arms_timed(tmp_path, second):
     for manifests in ([], [first]):
         row.manifests = manifests
         assert leaderboard_json([row])["rows"][0]["elapsed_s"] is None
+
+
+@pytest.mark.parametrize(
+    "recorded, rev, shown",
+    [
+        ("v1.17.0", "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889", "v1.17.0"),
+        ("", "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889", "v1.16.1"),
+        ("", "0123456789abcdef0123456789abcdef01234567", "0123456"),
+    ],
+)
+def test_leaderboards_show_the_skills_version(recorded, rev, shown):
+    row = make_row()
+    row.skills_version, row.skills_rev = recorded, rev
+    [site_row] = leaderboard_json([row])["rows"]
+    assert (site_row["skills_version"], site_row["skills_rev"]) == (shown, rev)
+    header, _, line = render_leaderboard([row]).splitlines()
+    assert "| Skills | Skills version |" in header
+    assert f"| 4/5 | {shown} |" in line
