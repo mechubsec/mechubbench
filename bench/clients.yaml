@@ -7,6 +7,6 @@ hermes:
   exclude: []
   skills_dir: "~/fwskillsshare/skills"
   skills: [srx-nat, srx-policy, srx-ipsec-hub-spoke, srx-autovpn-full-tunnel,
-           srx-advpn, srx-mnha, srx-chassis-cluster-proxmox, srx-syslog-logging,
+           srx-advpn, srx-mnha, deploy-srx-chassis-cluster-proxmox, srx-syslog-logging,
            srx-initial-setup]
   timeout_s: 1800
