@@ -1,10 +1,15 @@
-<p align="center"><img src="mechub-mark.svg" width="64"></p>
+<p align="center"><img src="mechub-mark.svg" width="64" alt="mechub mark"></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="core-axiom.svg">
+    <img src="core-axiom-light.svg" width="604" alt="Core axiom: Deterministic decides. The model explains. A human approves.">
+  </picture>
+</p>
 
 # mechubbench
 
-**Tool-call benchmark corpus and runner for network-automation agents**
-
-*a mechub project — sovereign network-security automation*
+> a mechub project — tool-call benchmark corpus and runner for network-automation agents
 
 ## Overview
 
