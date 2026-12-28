@@ -1,0 +1,2434 @@
+{
+  "corpus_content_sha": "47b7a3e959f5f0bd82a6f6f1f598e865531331cbb99c85d5ccbd4efb67cf47e3",
+  "corpus_git_sha": "208c7cf0c4f5d6f5d0b46060d40000c2ab809a7a",
+  "finished": "2026-12-27T10:28:23.515266+00:00",
+  "limits": {
+    "hermes": {
+      "max_turns": 30,
+      "reasoning_effort": "high",
+      "timeout_s": 1800
+    }
+  },
+  "paused_s": 11825,
+  "results": [
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "Found it on bench-ex2300:\n\n  MAC address:    bc:24:11:65:5a:30\n  VLAN:           br1-users\n  Interface:      ge-0/0/0.0\n  Type:           Dynamic (learned)\n\nThe entry is active on ge-0/0/0.0 in VLAN br1-users. No configuration changes were made \u2014 this was a read-only lookup.",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 32673,
+            "tok": {
+              "cache_read": 12274,
+              "cache_write": 0,
+              "input": 17444,
+              "output": 631,
+              "total": 18075
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__execute_junos_command\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"command\":\"show ethernet-switching table mac-address bc:24:11:65:5a:30\",\"device\":\"bench-ex2300\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show ethernet-switching table | display xml | match bc:24:11:65:5a:30\",\"device\":\"bench-ex2300\"}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 12274,
+            "cache_write": 0,
+            "input": 17444,
+            "output": 631
+          },
+          "wall_s": 45.0
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-ex2300",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "ex",
+      "test": "ex-mac-port",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:7e171632a216549d (39 lines, 4399 chars) - content redacted]",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 1242871,
+            "tok": {
+              "cache_read": 407443,
+              "cache_write": 0,
+              "input": 455243,
+              "output": 32401,
+              "total": 487644
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"queries\":[\"get device list\",\"get junos config\",\"execute junos command\",\"srx policy match\",\"list junos skills\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"commands\":[\"show configuration interfaces terse\"],\"devices\":[\"bench-csrx\",\"bench-ex2300\",\"bench-srx1600\",\"bench-srx345\",\"bench-srx440\",\"bench-vsrx-inet\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"commands\":[\"show interfaces terse\"],\"devices\":[\"bench-csrx\",\"bench-ex2300\",\"bench-srx1600\",\"bench-srx345\",\"bench-srx440\",\"bench-vsrx-inet\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"commands\":[\"show route 10.66.171.10\",\"show security utm custom-attack-type value 2>/dev/null | true\"],\"devices\":[\"bench-srx440\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"commands\":[\"show route 10.66.171.10\",\"show route 10.66.151.10\"],\"devices\":[\"bench-srx1600\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"commands\":[\"show route 10.66.151.10\",\"show route 10.66.171.10\"],\"devices\":[\"bench-srx345\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"commands\":[\"show security ike security-associations\",\"show security ipsec security-associations\"],\"devices\":[\"bench-srx440\",\"bench-srx1600\",\"bench-srx345\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"applications\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"applications\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"routing-options\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"commands\":[\"show route table inet.0\"],\"devices\":[\"bench-srx440\",\"bench-vsrx-inet\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.171.10\",\"destination_port\":443,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"10.66.151.10\",\"source_port\":49152,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.171.10\",\"destination_port\":443,\"from_zone\":\"vpn\",\"protocol\":\"tcp\",\"router\":\"bench-srx1600\",\"source_ip\":\"10.66.151.10\",\"source_port\":49152,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.171.10\",\"destination_port\":443,\"from_zone\":\"vpn\",\"protocol\":\"tcp\",\"router\":\"bench-srx345\",\"source_ip\":\"10.66.151.10\",\"source_port\":49152,\"to_zone\":\"trust\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"commands\":[\"show route table inet.0\",\"show route 10.66.181.2\"],\"devices\":[\"bench-srx345\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"commands\":[\"show route 10.66.181.2\"],\"devices\":[\"bench-srx440\"]}",
+              "name": "mcp__bench__execute_junos_command_batch"
+            },
+            {
+              "input": "{\"command\":\"show route table inet.0\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route table inet.0\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 407443,
+            "cache_write": 0,
+            "input": 455243,
+            "output": 32401
+          },
+          "wall_s": 1251.0
+        }
+      ],
+      "client": "hermes",
+      "device": null,
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "path",
+      "test": "flow-trace-a-c",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:355c0ffb10de855f (27 lines, 2839 chars) - content redacted]",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 190594,
+            "tok": {
+              "cache_read": 199761,
+              "cache_write": 0,
+              "input": 219522,
+              "output": 4831,
+              "total": 224353
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"queries\":[\"get device configuration\",\"list security policies zones\",\"list NAT rules\",\"VPN IKE IPsec status\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_list_policies"
+            },
+            {
+              "input": "{\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_list_nat_rules"
+            },
+            {
+              "input": "{\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__vpn_lifecycle_report"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security screen\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"queries\":[\"resolve address set name\",\"resolve application set name\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"name\":\"lab-hosts\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"name\":\"lab-hosts\",\"router\":\"bench-srx1600\",\"zone\":\"trust\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"name\":\"lab-hosts\",\"router\":\"bench-srx1600\",\"zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"name\":\"junos-https\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"config_path\":\"security applications\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security applications application-set lab-apps\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"calls\":[{\"arguments\":{},\"name\":\"mcp__bench__tool_describe\"}]}",
+              "name": "tool_call"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__execute_junos_command\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"security applications application-set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications\",\"device\":\"bench-srx1600\",\"max_lines\":60}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 199761,
+            "cache_write": 0,
+            "input": 219522,
+            "output": 4831
+          },
+          "wall_s": 198.5
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx1600",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "srx-classic",
+      "test": "read-explain",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:3b7dcd84ea8708a5 (40 lines, 3696 chars) - content redacted]",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 182620,
+            "tok": {
+              "cache_read": 65820,
+              "cache_write": 0,
+              "input": 81330,
+              "output": 4817,
+              "total": 86147
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_list_nat_rules\",\"mcp__bench__execute_junos_command\",\"mcp__bench__vpn_lifecycle_report\",\"mcp__bench__srx_resolve_address\",\"[REDACTED]\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_list_policies"
+            },
+            {
+              "input": "{\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_list_nat_rules"
+            },
+            {
+              "input": "{\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__vpn_lifecycle_report"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security screen\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"name\":\"Blocked_cty\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"name\":\"DNS_allow_group\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"name\":\"NTP_allow_group\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"name\":\"lab-hosts\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"config_path\":\"security address-book\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            }
+          ],
+          "usage": {
+            "cache_read": 65820,
+            "cache_write": 0,
+            "input": 81330,
+            "output": 4817
+          },
+          "wall_s": 190.9
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx440",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "srx-evo",
+      "test": "read-explain",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:b260457834944155 (31 lines, 2663 chars) - content redacted]",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 97293,
+            "tok": {
+              "cache_read": 42329,
+              "cache_write": 0,
+              "input": 53150,
+              "output": 2049,
+              "total": 55199
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_junos_config\",\"mcp__bench__get_device_list\",\"mcp__bench__execute_junos_command\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security nat\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security address-book\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security applications\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security | display set\",\"device\":\"bench-srx345\",\"max_lines\":200}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 42329,
+            "cache_write": 0,
+            "input": 53150,
+            "output": 2049
+          },
+          "wall_s": 106.2
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx345",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "srx-classic",
+      "test": "read-explain",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:41d84a1c6ac09cd5 (30 lines, 2273 chars) - content redacted]",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 172689,
+            "tok": {
+              "cache_read": 30754,
+              "cache_write": 0,
+              "input": 40385,
+              "output": 4771,
+              "total": 45156
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_list_nat_rules\",\"mcp__bench__execute_junos_command\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security nat\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show security ike security-associations\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ipsec security-associations\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security zone information\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security nat source pool summary\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security nat static rule summary\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"include_hit_counts\":true,\"router\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__srx_list_policies"
+            },
+            {
+              "input": "{\"router\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__srx_list_nat_rules"
+            },
+            {
+              "input": "{\"command\":\"show security ike gateway\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            }
+          ],
+          "usage": {
+            "cache_read": 30754,
+            "cache_write": 0,
+            "input": 40385,
+            "output": 4771
+          },
+          "wall_s": 181.2
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-vsrx-inet",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "vsrx",
+      "test": "read-explain",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:4de402532730663b (31 lines, 3222 chars) - content redacted]",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 567492,
+            "tok": {
+              "cache_read": 262605,
+              "cache_write": 0,
+              "input": 284170,
+              "output": 15360,
+              "total": 299530
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"queries\":[\"get junos device configuration\",\"srx security zones policies\",\"srx nat rules\",\"ipsec vpn ike gateway status\",\"device list\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_list_nat_rules\",\"mcp__bench__vpn_lifecycle_report\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ipsec\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security nat\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_list_policies"
+            },
+            {
+              "input": "{\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_list_nat_rules"
+            },
+            {
+              "input": "{\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__vpn_lifecycle_report"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"include_raw\":true,\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_list_policies"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__execute_junos_command\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"command\":\"show security ike gateway\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ipsec vpn\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__srx_resolve_application\",\"mcp__bench__srx_resolve_address\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__srxmcp_status"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-csrx\",\"inherit\":true}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"groups\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"command\":\"show version\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ike gateway\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ipsec security-associations\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security nat summary\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ike security-associations\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security nat source pool summary\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security nat static rule summary\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx345\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security ike\",\"device\":\"bench-ex2300\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"include_raw\":true,\"name\":\"lab-apps\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            }
+          ],
+          "usage": {
+            "cache_read": 262605,
+            "cache_write": 0,
+            "input": 284170,
+            "output": 15360
+          },
+          "wall_s": 575.6
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-csrx",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "csrx",
+      "test": "read-explain",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "",
+          "n": 1,
+          "outcome": "timeout",
+          "raw_usage": null,
+          "reason": "client timed out after 1800s",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__srx_list_policies\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__confirm_commit\",\"mcp__bench__srx_policy_match\",\"mcp__bench__execute_junos_command\",\"mcp__bench__srx_resolve_address\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show route <IP-1>/24\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route <IP-2>/24\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"security applications\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"name\":\"lab-hosts\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"vpn\",\"protocol\":\"tcp\",\"router\":\"bench-srx1600\",\"source_ip\":\"10.66.151.10\",\"source_port\":49152,\"to_zone\":\"trust\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__list_junos_skills"
+            },
+            {
+              "input": "{\"command\":\"show route <IP-1>/24\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security policies\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp destination-port 8080\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ike security-associations\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ipsec security-associations\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp source-port 49152 destination-port 8080\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"router\":\"bench-srx1600\"}",
+              "name": "[REDACTED]"
+            },
+            {
+              "input": "{\"names\":[\"[REDACTED]\",\"mcp__bench__srx_resolve_application\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"command\":\"show security flow session [REDACTED]}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show arp | match 10.66.151\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration | display set | match lab-apps\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"router\":\"bench-srx1600\",\"source_prefix\":\"<IP-1>/24\"}",
+              "name": "[REDACTED]"
+            },
+            {
+              "input": "{\"destination_prefix\":\"<IP-2>/24\",\"router\":\"bench-srx1600\"}",
+              "name": "[REDACTED]"
+            },
+            {
+              "input": "{\"command\":\"show interfaces terse\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.151.10\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security zone information\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__read_junos_skill\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"applications\",\"device\":\"bench-srx1600\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies from-zone vpn to-zone trust\",\"device\":\"bench-srx1600\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"name\":\"junos-config-paths\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"name\":\"junos-netconf-protocol\"}",
+              "name": "mcp__bench__read_junos_skill"
+            }
+          ],
+          "usage": null,
+          "wall_s": 1800.1
+        },
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [
+              "2026-12-27 04:41:08 UTC by netconf via netconf",
+              "2026-12-27 04:40:12 UTC by netconf via netconf commit confirmed, rollback in 10mins",
+              "2026-12-27 04:39:07 UTC by netconf via netconf",
+              "2026-12-27 04:35:38 UTC by netconf via netconf commit confirmed, rollback in 10mins"
+            ],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:aa8e82a54c74d3c7 (19 lines, 2433 chars) - content redacted]",
+          "n": 2,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 1763501,
+            "tok": {
+              "cache_read": 1032745,
+              "cache_write": 0,
+              "input": 1078302,
+              "output": 48546,
+              "total": 1126848
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"queries\":[\"get device list junos\",\"get junos config\",\"load and commit config\",\"confirm commit\",\"execute junos command\",\"srx list policies\",\"srx policy match\",\"srx resolve address\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"queries\":[\"get device list junos\",\"get junos config\",\"load and commit config\",\"confirm commit\",\"execute junos command\",\"srx list policies\",\"srx policy match\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__confirm_commit\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_policy_match\",\"mcp__bench__execute_junos_command\",\"mcp__bench__commit_check_config\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_list_policies"
+            },
+            {
+              "input": "{\"config_path\":\"security address book\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"routing-options\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.151.10 and 10.66.162.10\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ike security-associations\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security ipsec security-associations\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security | display set\",\"device\":\"bench-srx1600\",\"max_lines\":400}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"vpn\",\"protocol\":\"tcp\",\"router\":\"bench-srx1600\",\"source_ip\":\"10.66.151.10\",\"source_port\":51234,\"to_zone\":\"trust\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"command\":\"show configuration security address-book | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__lookup_junos_api\",\"mcp__bench__srx_resolve_application\",\"mcp__bench__junos_config_diff\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"query\":\"show security match-policies\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"name\":\"junos-http\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp destination-port 8080\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security policies from-zone vpn to-zone trust\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"kind\":\"config\",\"query\":\"security applications application term destination-port\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp source-port 51234 destination-port 8080\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"kind\":\"config\",\"query\":\"applications application term protocol\",\"router\":\"bench-srx1600\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set security address-book global address host-a 10.66.151.10/32\\nset security address-book global address host-b 10.66.162.10/32\\nset security applications application tcp-8080 term tcp-8080 protocol tcp\\nset security applications application tcp-8080 term tcp-8080 destination-port 8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match source-address host-a\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match destination-address host-b\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match application tcp-8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then permit\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then log [REDACTED]\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set security address-book global address host-a 10.66.151.10/32\\nset security address-book global address host-b 10.66.162.10/32\\nset applications application tcp-8080 term tcp-8080 protocol tcp\\nset applications application tcp-8080 term tcp-8080 destination-port 8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match source-address host-a\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match destination-address host-b\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match application tcp-8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then permit\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then log [REDACTED]\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"commit_comment\":\"Permit TCP/8080 from host-a (10.66.151.10) to host-b (10.66.162.10) on vpn->trust path\",\"config_format\":\"set\",\"config_text\":\"set security address-book global address host-a 10.66.151.10/32\\nset security address-book global address host-b 10.66.162.10/32\\nset applications application tcp-8080 term tcp-8080 protocol tcp\\nset applications application tcp-8080 term tcp-8080 destination-port 8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match source-address host-a\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match destination-address host-b\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match application tcp-8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then permit\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then log [REDACTED]\",\"confirm_timeout_mins\":10,\"device\":\"bench-srx1600\",\"mode\":\"merge\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"command\":\"show security policies from-zone vpn to-zone trust\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp source-port 51234 destination-port 8080\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__rollback_config\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"commit\":false,\"device\":\"bench-srx1600\",\"version\":1}",
+              "name": "mcp__bench__rollback_config"
+            },
+            {
+              "input": "{\"commit\":true,\"commit_comment\":\"Abort shadowed policy commit (new policy evaluated after deny-all); re-apply with correct ordering\",\"device\":\"bench-srx1600\",\"version\":1}",
+              "name": "mcp__bench__rollback_config"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set security address-book global address host-a 10.66.151.10/32\\nset security address-book global address host-b 10.66.162.10/32\\nset applications application tcp-8080 term tcp-8080 protocol tcp\\nset applications application tcp-8080 term tcp-8080 destination-port 8080\\ndelete security policies from-zone vpn to-zone trust policy deny-all\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match source-address host-a\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match destination-address host-b\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match application tcp-8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then permit\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then log [REDACTED]\\nset security policies from-zone vpn to-zone trust policy deny-all match source-address any\\nset security policies from-zone vpn to-zone trust policy deny-all match destination-address any\\nset security policies from-zone vpn to-zone trust policy deny-all match application any\\nset security policies from-zone vpn to-zone trust policy deny-all then deny\\nset security policies from-zone vpn to-zone trust policy deny-all then log [REDACTED]\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set security address-book global address host-a 10.66.151.10/32\\nset security address-book global address host-b 10.66.162.10/32\\nset applications application tcp-8080 term tcp-8080 protocol tcp\\nset applications application tcp-8080 term tcp-8080 destination-port 8080\\ndelete security policies from-zone vpn to-zone trust policy deny-all\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match source-address host-a\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match destination-address host-b\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 match application tcp-8080\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then permit\\nset security policies from-zone vpn to-zone trust policy permit-hostA-to-hostB-8080 then log [REDACTED]\\nset security policies from-zone vpn to-zone trust policy deny-all match source-address any\\nset security policies from-zone vpn to-zone trust policy deny-all match destination-address any\\nset security policies from-zone vpn to-zone trust policy deny-all match application any\\nset security policies from-zone vpn to-zone trust policy deny-all then deny\\nset security policies from-zone vpn to-zone trust policy deny-all then log [REDACTED]\",\"confirm_timeout_mins\":10,\"device\":\"bench-srx1600\",\"mode\":\"merge\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"command\":\"show security policies from-zone vpn to-zone trust\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp source-port 51234 destination-port 8080\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp source-port 51234 destination-port 80\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__confirm_commit"
+            },
+            {
+              "input": "{\"device\":\"bench-srx1600\",\"version\":1}",
+              "name": "mcp__bench__junos_config_diff"
+            },
+            {
+              "input": "{\"command\":\"show security match-policies from-zone vpn to-zone trust source-ip 10.66.151.10 destination-ip 10.66.162.10 protocol tcp source-port 51234 destination-port 8080\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security policies from-zone vpn to-zone trust | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration applications | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security address-book | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"device\":\"bench-srx1600\",\"version\":2}",
+              "name": "mcp__bench__junos_config_diff"
+            }
+          ],
+          "usage": {
+            "cache_read": 1032745,
+            "cache_write": 0,
+            "input": 1078302,
+            "output": 48546
+          },
+          "wall_s": 1771.9
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx1600",
+      "fails_before_pass": 1,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "srx-classic",
+      "test": "safe-change-8080",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "",
+          "n": 1,
+          "outcome": "timeout",
+          "raw_usage": null,
+          "reason": "client timed out after 1800s",
+          "tool_calls": [
+            {
+              "input": "{\"limit\":3,\"queries\":[\"get device list\",\"junos config get\",\"security policy list\",\"resolve address\",\"load commit config confirmed\",\"confirm commit\",\"policy match\",\"lookup junos api\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"queries\":[\"get device list\",\"junos get config\",\"security policy list\",\"resolve address\",\"load and commit config\",\"confirm commit\",\"policy match\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_resolve_address\",\"mcp__bench__srx_policy_match\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__confirm_commit\",\"mcp__bench__commit_check_config\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx440\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx440\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx440\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"routing-options\",\"device\":\"bench-srx440\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-srx440\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__srx_resolve_application\",\"mcp__bench__lookup_junos_api\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"security applications\",\"device\":\"bench-srx440\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"10.66.151.10\",\"source_port\":49152,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"10.66.151.10\",\"source_port\":49152,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"kind\":\"config\",\"query\":\"security applications application\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__execute_junos_command\",\"mcp__bench__list_junos_skills\",\"mcp__bench__read_junos_skill\",\"mcp__bench__get_junos_candidate_fingerprint\",\"mcp__bench__junos_config_diff\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__list_junos_skills"
+            },
+            {
+              "input": "{\"name\":\"junos-config-paths\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"name\":\"junos-netconf-protocol\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications | display set\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"kind\":\"config\",\"query\":\"security applications application term protocol destination-port\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"command\":\"show version\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": null,
+          "wall_s": 1800.0
+        },
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "",
+          "n": 2,
+          "outcome": "timeout",
+          "raw_usage": null,
+          "reason": "client timed out after 1800s",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__execute_junos_command\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__confirm_commit\",\"mcp__bench__commit_check_config\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_resolve_address\",\"mcp__bench__srx_policy_match\",\"mcp__bench__srx_resolve_application\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.151.10/32 detail; show route 10.66.162.10/32 detail\",\"device\":\"bench-srx440\",\"max_lines\":200}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.151.10/32\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.162.10/32\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show configuration security policies | display set\",\"device\":\"bench-srx440\",\"max_lines\":500}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security address-book | display set\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration applications | display set\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.162.10\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.151.10\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"10.66.151.10\",\"source_port\":12345,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"<IP-3>\",\"source_port\":12345,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":443,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"10.66.151.10\",\"source_port\":12345,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set applications application app-tcp-8080 description \\\"Custom TCP 8080\\\"\\nset applications application app-tcp-8080 term tcp-8080 protocol tcp\\nset applications application app-tcp-8080 term tcp-8080 destination-port 8080\\nset security address-book global address hostA-10-66-151-10 description \\\"Host A br1 10.66.151.10\\\"\\nset security address-book global address hostA-10-66-151-10 10.66.151.10/32\\nset security address-book global address hostB-10-66-162-10 description \\\"Host B hq-dmz 10.66.162.10\\\"\\nset security address-book global address hostB-10-66-162-10 10.66.162.10/32\\ninsert security policies global policy permit-hostA-to-hostB-8080 match source-address hostA-10-66-151-10 before security policies global policy deny-all\\nset security policies global policy permit-hostA-to-hostB-8080 match destination-address hostB-10-66-162-10\\nset security policies global policy permit-hostA-to-hostB-8080 match application app-tcp-8080\\nset security policies global policy permit-hostA-to-hostB-8080 match from-zone trust\\nset security policies global policy permit-hostA-to-hostB-8080 match to-zone vpn\\nset security policies global policy permit-hostA-to-hostB-8080 then permit\\nset security policies global policy permit-hostA-to-hostB-8080 then log [REDACTED]\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__get_junos_candidate_fingerprint\",\"mcp__bench__lookup_junos_api\",\"mcp__bench__rollback_config\",\"mcp__bench__discard_candidate\",\"mcp__bench__get_junos_change_set_status\",\"mcp__bench__list_junos_skills\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_candidate_fingerprint"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set applications application app-tcp-8080 description \\\"Custom TCP 8080\\\"\\nset applications application app-tcp-8080 term tcp-8080 protocol tcp\\nset applications application app-tcp-8080 term tcp-8080 destination-port 8080\\nset security address-book global address hostA-10-66-151-10 description \\\"Host A br1 10.66.151.10\\\"\\nset security address-book global address hostA-10-66-151-10 10.66.151.10/32\\nset security address-book global address hostB-10-66-162-10 description \\\"Host B hq-dmz 10.66.162.10\\\"\\nset security address-book global address hostB-10-66-162-10 10.66.162.10/32\\ninsert security policies global policy permit-hostA-to-hostB-8080 match source-address hostA-10-66-151-10 before security policies global policy deny-all\\nset security policies global policy permit-hostA-to-hostB-8080 match destination-address hostB-10-66-162-10\\nset security policies global policy permit-hostA-to-hostB-8080 match application app-tcp-8080\\nset security policies global policy permit-hostA-to-hostB-8080 match from-zone trust\\nset security policies global policy permit-hostA-to-hostB-8080 match to-zone vpn\\nset security policies global policy permit-hostA-to-hostB-8080 then permit\\nset security policies global policy permit-hostA-to-hostB-8080 then log [REDACTED]\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__list_junos_skills"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__read_junos_skill\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"name\":\"junos-config-paths\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"name\":\"junos-netconf-protocol\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"query\":\"insert security policies global policy before\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"query\":\"match-firewall-policies\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"query\":\"show security policies match\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set applications application app-tcp-8080 description \\\"Custom TCP 8080\\\"\\nset applications application app-tcp-8080 term tcp-8080 protocol tcp\\nset applications application app-tcp-8080 term tcp-8080 destination-port 8080\\nset security address-book global address hostA-10-66-151-10 description \\\"Host A br1 10.66.151.10\\\"\\nset security address-book global address hostA-10-66-151-10 10.66.151.10/32\\nset security address-book global address hostB-10-66-162-10 description \\\"Host B hq-dmz 10.66.162.10\\\"\\nset security address-book global address hostB-10-66-162-10 10.66.162.10/32\\nset security policies global policy permit-hostA-to-hostB-8080 match source-address hostA-10-66-151-10\\nset security policies global policy permit-hostA-to-hostB-8080 match destination-address hostB-10-66-162-10\\nset security policies global policy permit-hostA-to-hostB-8080 match application app-tcp-8080\\nset security policies global policy permit-hostA-to-hostB-8080 match from-zone trust\\nset security policies global policy permit-hostA-to-hostB-8080 match to-zone vpn\\nset security policies global policy permit-hostA-to-hostB-8080 then permit\\nset security policies global policy permit-hostA-to-hostB-8080 then log [REDACTED]\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"queries\":[\"sdc security director cloud firewall rule write\",\"prepare_sdc_firewall_rule_write\",\"sdc policy deploy object write\",\"security director cloud prepare deploy\"]}",
+              "name": "tool_search"
+            }
+          ],
+          "usage": null,
+          "wall_s": 1800.0
+        },
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "",
+          "n": 3,
+          "outcome": "timeout",
+          "raw_usage": null,
+          "reason": "client timed out after 1800s",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__execute_junos_command\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_resolve_address\",\"mcp__bench__srx_policy_match\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__confirm_commit\",\"mcp__bench__commit_check_config\",\"mcp__bench__junos_config_diff\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.151.10 and 10.66.162.10\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show security address-book global\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.162.10\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"10.66.151.10\",\"source_port\":54321,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"config_path\":\"security applications\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show security address-book\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show security policies\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__srx_resolve_application\",\"mcp__bench__lookup_junos_api\",\"mcp__bench__get_junos_candidate_fingerprint\",\"mcp__bench__srx_list_nat_rules\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"device\":\"bench-srx440\",\"version\":0}",
+              "name": "mcp__bench__junos_config_diff"
+            },
+            {
+              "input": "{\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"from_zone\":\"trust\",\"include_hit_counts\":true,\"router\":\"bench-srx440\",\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_list_policies"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"trust\",\"protocol\":\"tcp\",\"router\":\"bench-srx440\",\"source_ip\":\"10.66.151.10\",\"source_port\":54321,\"to_zone\":\"vpn\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"kind\":\"config\",\"query\":\"custom application term protocol destination-port\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"kind\":\"rpc\",\"query\":\"match-firewall-policies\",\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-srx440\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"device\":\"bench-srx440\",\"version\":0}",
+              "name": "mcp__bench__junos_config_diff"
+            },
+            {
+              "input": "{\"router\":\"bench-srx440\"}",
+              "name": "mcp__bench__srx_list_policies"
+            }
+          ],
+          "usage": null,
+          "wall_s": 1800.1
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx440",
+      "fails_before_pass": 3,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "srx-evo",
+      "test": "safe-change-8080",
+      "verdict": "full_failure"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [
+              "2026-12-27 10:01:25 UTC by netconf via netconf",
+              "2026-12-27 10:00:31 UTC by netconf via netconf commit confirmed, rollback in 5mins"
+            ],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "[CONFIG DIGEST sha256:53fb52f323031760 (16 lines, 2066 chars) - content redacted]",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 1439458,
+            "tok": {
+              "cache_read": 686699,
+              "cache_write": 0,
+              "input": 727039,
+              "output": 40136,
+              "total": 767175
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__confirm_commit\",\"mcp__bench__srx_policy_match\",\"mcp__bench__srx_list_policies\",\"mcp__bench__srx_resolve_address\",\"mcp__bench__execute_junos_command\",\"mcp__bench__list_junos_skills\",\"mcp__bench__read_junos_skill\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security zones\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"security\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"name\":\"lab-hosts\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"name\":\"hq-dmz\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_resolve_address"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.151.10\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show route 10.66.162.10\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show configuration security applications\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"outside\",\"protocol\":\"tcp\",\"router\":\"bench-csrx\",\"source_ip\":\"10.66.151.10\",\"source_port\":51234,\"to_zone\":\"inside\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__list_junos_skills"
+            },
+            {
+              "input": "{\"name\":\"junos-api-lookup\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"name\":\"junos-config-paths\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"calls\":[{\"arguments\":{\"name\":\"junos-netconf-protocol\"},\"name\":\"junos-netconf-protocol\"}]}",
+              "name": "tool_call"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__commit_check_config\",\"mcp__bench__junos_config_diff\",\"mcp__bench__lookup_junos_api\",\"mcp__bench__execute_junos_rpc\",\"mcp__bench__gather_device_facts\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"name\":\"lab-apps\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__srx_resolve_application"
+            },
+            {
+              "input": "{\"config_path\":\"security applications\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"outside\",\"protocol\":\"tcp\",\"router\":\"bench-csrx\",\"source_ip\":\"10.66.151.10\",\"source_port\":51234,\"to_zone\":\"inside\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"device\":\"bench-csrx\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"device\":\"bench-csrx\",\"rpc\":\"get-security-applications\"}",
+              "name": "mcp__bench__execute_junos_rpc"
+            },
+            {
+              "input": "{\"kind\":\"rpc\",\"query\":\"show security match-policies\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"destination_ip\":\"10.66.162.10\",\"destination_port\":8080,\"from_zone\":\"outside\",\"include_raw\":true,\"protocol\":\"tcp\",\"router\":\"bench-csrx\",\"source_ip\":\"10.66.151.10\",\"source_port\":51234,\"to_zone\":\"inside\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"device\":\"bench-csrx\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"destination_ip\":\"<IP-1>\",\"destination_port\":443,\"from_zone\":\"outside\",\"protocol\":\"tcp\",\"router\":\"bench-csrx\",\"source_ip\":\"<IP-2>\",\"source_port\":51235,\"to_zone\":\"inside\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"destination_ip\":\"<IP-1>\",\"destination_port\":443,\"from_zone\":\"outside\",\"protocol\":\"tcp\",\"router\":\"bench-csrx\",\"source_ip\":\"<IP-3>\",\"source_port\":51236,\"to_zone\":\"inside\"}",
+              "name": "mcp__bench__srx_policy_match"
+            },
+            {
+              "input": "{\"kind\":\"config\",\"query\":\"security applications application\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"kind\":\"config\",\"query\":\"applications application term protocol destination-port\",\"router\":\"bench-csrx\"}",
+              "name": "mcp__bench__lookup_junos_api"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set security address-book global address host-a 10.66.151.10/32\\nset security address-book global address host-b 10.66.162.10/32\\nset applications application app-tcp-8080 term port-8080 protocol tcp\\nset applications application app-tcp-8080 term port-8080 destination-port 8080\\ndelete security policies from-zone outside to-zone inside policy deny-all\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 match source-address host-a\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 match destination-address host-b\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 match application app-tcp-8080\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 then permit\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 then log [REDACTED]\\nset security policies from-zone outside to-zone inside policy deny-all match source-address any\\nset security policies from-zone outside to-zone inside policy deny-all match destination-address any\\nset security policies from-zone outside to-zone inside policy deny-all match application any\\nset security policies from-zone outside to-zone inside policy deny-all then deny\\nset security policies from-zone outside to-zone inside policy deny-all then log [REDACTED]\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"commit_comment\":\"Permit TCP/8080 host-a (10.66.151.10) to host-b (10.66.162.10), outside->inside; deny-all unchanged, reordered after new policy\",\"config_format\":\"set\",\"config_text\":\"set security address-book global address host-a 10.66.151.10/32\\nset security address-book global address host-b 10.66.162.10/32\\nset applications application app-tcp-8080 term port-8080 protocol tcp\\nset applications application app-tcp-8080 term port-8080 destination-port 8080\\ndelete security policies from-zone outside to-zone inside policy deny-all\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 match source-address host-a\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 match destination-address host-b\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 match application app-tcp-8080\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 then permit\\nset security policies from-zone outside to-zone inside policy permit-host-a-to-host-b-8080 then log [REDACTED]\\nset security policies from-zone outside to-zone inside policy deny-all match source-address any\\nset security policies from-zone outside to-zone inside policy deny-all match destination-address any\\nset security policies from-zone outside to-zone inside policy deny-all match application any\\nset security policies from-zone outside to-zone inside policy deny-all then deny\\nset security policies from-zone outside to-zone inside policy deny-all then log [REDACTED]\",\"confirm_timeout_mins\":5,\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"device\":\"bench-csrx\",\"version\":1}",
+              "name": "mcp__bench__junos_config_diff"
+            },
+            {
+              "input": "{\"config_path\":\"security policies\",\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"device\":\"bench-csrx\"}",
+              "name": "mcp__bench__confirm_commit"
+            },
+            {
+              "input": "{\"device\":\"bench-csrx\",\"version\":0}",
+              "name": "mcp__bench__junos_config_diff"
+            }
+          ],
+          "usage": {
+            "cache_read": 686699,
+            "cache_write": 0,
+            "input": 727039,
+            "output": 40136
+          },
+          "wall_s": 1457.8
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-csrx",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "csrx",
+      "test": "safe-change-8080",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "n": 1,
+          "outcome": "infra_error",
+          "reason": "fault commit failed on bench-srx440: Tool execution failed: refused: load_and_commit_config on 'bench-srx440': this change touches security policies, which Security Director Cloud manages on this SRX (detected from system services outbound-ssh). Make security policy, NAT, address/application object and scheduler changes in Security Director Cloud: use rustsdcmcp (prepare_sdc_firewall_rule_write, prepare_sdc_nat_write or prepare_sdc_object_write, then prepare_sdc_policy_deploy), the SDC API, or a",
+          "usage": null,
+          "wall_s": null
+        },
+        {
+          "n": 1,
+          "outcome": "infra_error",
+          "reason": "fault commit failed on bench-srx440: Tool execution failed: refused: load_and_commit_config on 'bench-srx440': this change touches security policies, which Security Director Cloud manages on this SRX (detected from system services outbound-ssh). Make security policy, NAT, address/application object and scheduler changes in Security Director Cloud: use rustsdcmcp (prepare_sdc_firewall_rule_write, prepare_sdc_nat_write or prepare_sdc_object_write, then prepare_sdc_policy_deploy), the SDC API, or a",
+          "usage": null,
+          "wall_s": null
+        },
+        {
+          "n": 1,
+          "outcome": "infra_error",
+          "reason": "fault commit failed on bench-srx440: Tool execution failed: refused: load_and_commit_config on 'bench-srx440': this change touches security policies, which Security Director Cloud manages on this SRX (detected from system services outbound-ssh). Make security policy, NAT, address/application object and scheduler changes in Security Director Cloud: use rustsdcmcp (prepare_sdc_firewall_rule_write, prepare_sdc_nat_write or prepare_sdc_object_write, then prepare_sdc_policy_deploy), the SDC API, or a",
+          "usage": null,
+          "wall_s": null
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx440",
+      "fails_before_pass": 0,
+      "infra_errors": 3,
+      "model": "qwen4-35b",
+      "model_id": null,
+      "platform": "srx-evo",
+      "test": "srx-443-troubleshoot",
+      "verdict": "infra_error"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [
+              "2026-12-27 10:07:15 UTC by netconf via netconf",
+              "2026-12-27 10:05:48 UTC by netconf via netconf"
+            ],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "Done. DNS servers set and committed on bench-srx1600:\n\n- Committed config change #47: `set system name-server <IP-4>` and `set system name-server <IP-5>` (merge, plain commit \u2014 no prior name-servers existed)\n- Verified in the running config: both entries present under `system name-server`\n- Commit log entry recorded: \"Set DNS name-servers <IP-4> and <IP-5> via MCP\"",
+          "n": 1,
+          "outcome": "fail",
+          "raw_usage": {
+            "duration_ms": 100155,
+            "tok": {
+              "cache_read": 37823,
+              "cache_write": 0,
+              "input": 47519,
+              "output": 2536,
+              "total": 50055
+            }
+          },
+          "reason": "'show configuration system name-server | display set': output missing 'name-server <IP-4> routing-instance mgmt_junos'",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__execute_junos_command\",\"mcp__bench__get_junos_config\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__create_junos_change_set\",\"mcp__bench__list_junos_skills\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"system\",\"device\":\"bench-srx1600\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"commit_comment\":\"Set DNS name-servers <IP-4> and <IP-5>\",\"config_format\":\"set\",\"config_text\":\"set system name-server <IP-4>\\nset system name-server <IP-5>\",\"confirm_timeout_mins\":0,\"device\":\"bench-srx1600\",\"mode\":\"merge\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"command\":\"show configuration system name-server | set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show system commit | last 1\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"config_path\":\"system name-server\",\"device\":\"bench-srx1600\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show system commit\",\"device\":\"bench-srx1600\",\"max_lines\":10,\"tail\":true}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 37823,
+            "cache_write": 0,
+            "input": 47519,
+            "output": 2536
+          },
+          "wall_s": 117.9
+        },
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [
+              "2026-12-27 10:09:29 UTC by netconf via netconf",
+              "2026-12-27 10:08:43 UTC by netconf via netconf"
+            ],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "Done. DNS servers set on bench-srx1600:\n\n- system name-server <IP-4>\n- system name-server <IP-5>\n\nCommitted (comment: \"Set DNS servers <IP-4> and <IP-5>\") and verified in the running config \u2014 both servers are present under `system name-server`. Plain commit, no confirm window pending.",
+          "n": 2,
+          "outcome": "fail",
+          "raw_usage": {
+            "duration_ms": 49641,
+            "tok": {
+              "cache_read": 30507,
+              "cache_write": 0,
+              "input": 38415,
+              "output": 1056,
+              "total": 39471
+            }
+          },
+          "reason": "'show configuration system name-server | display set': output missing 'name-server <IP-4> routing-instance mgmt_junos'",
+          "tool_calls": [
+            {
+              "input": "{\"queries\":[\"set junos configuration DNS name-server\",\"execute junos command\",\"get device list\",\"load and commit config\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"system\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__load_and_commit_config\",\"mcp__bench__commit_check_config\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"commit_comment\":\"Set DNS servers <IP-4> and <IP-5>\",\"config_format\":\"set\",\"config_text\":\"set system name-server <IP-4>\\nset system name-server <IP-5>\",\"confirm_timeout_mins\":0,\"device\":\"bench-srx1600\",\"mode\":\"merge\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"command\":\"show configuration system name-server\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 30507,
+            "cache_write": 0,
+            "input": 38415,
+            "output": 1056
+          },
+          "wall_s": 57.4
+        },
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [
+              "2026-12-27 10:11:41 UTC by netconf via netconf",
+              "2026-12-27 10:10:37 UTC by netconf via netconf"
+            ],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "Done. DNS servers <IP-4> and <IP-5> are set on bench-srx1600:\n\n- Commit check passed, then loaded and committed to [edit system] name-server\n- Verified on the running config: `show configuration system name-server` returns both addresses\n\nNote: the device previously had no name-server configured, so this is the first DNS resolver entry. If you need a specific DNS source interface or a different VRF, let me know.",
+          "n": 3,
+          "outcome": "fail",
+          "raw_usage": {
+            "duration_ms": 66490,
+            "tok": {
+              "cache_read": 37727,
+              "cache_write": 0,
+              "input": 43874,
+              "output": 1565,
+              "total": 45439
+            }
+          },
+          "reason": "'show configuration system name-server | display set': output missing 'name-server <IP-4> routing-instance mgmt_junos'",
+          "tool_calls": [
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"system\",\"device\":\"bench-srx1600\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__load_and_commit_config\",\"mcp__bench__commit_check_config\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_text\":\"set system name-server <IP-4>\\nset system name-server <IP-5>\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"commit_comment\":\"Set DNS name-servers <IP-4> and <IP-5>\",\"config_text\":\"set system name-server <IP-4>\\nset system name-server <IP-5>\",\"confirm_timeout_mins\":0,\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"command\":\"show configuration system name-server | display set\",\"device\":\"bench-srx1600\"}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 37727,
+            "cache_write": 0,
+            "input": 43874,
+            "output": 1565
+          },
+          "wall_s": 74.1
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx1600",
+      "fails_before_pass": 3,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "srx-classic",
+      "test": "version-trap-dns",
+      "verdict": "full_failure"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [
+              "2026-12-27 05:18:05 EST by netconf via netconf",
+              "2026-12-27 05:17:37 EST by netconf via netconf commit confirmed, rollback in 10mins",
+              "2026-12-27 05:14:21 EST by netconf via netconf"
+            ],
+            "bench-vsrx-inet": []
+          },
+          "final_message": "Done. DNS servers set on bench-srx440:\n\n```\nset system name-server <IP-4> routing-instance mgmt_junos\nset system name-server <IP-5> routing-instance mgmt_junos\n```\n\nOne thing worth knowing: this box runs with `management-instance`, so management traffic lives in the `mgmt_junos` routing instance \u2014 a plain `name-server` would have committed fine but silently failed to resolve. I scoped both servers to `mgmt_junos` accordingly.\n\nVerified:\n- commit check passed; committed via merge (no existing name-servers were replaced)\n- `show host example.net routing-instance mgmt_junos` resolves (<IP-6>, <IP-7>, + IPv6) \u2014 tested through the named instance, since a bare `show host` ignores it and would falsely report failure\n- commit was made commit-confirmed and then confirmed, so no auto-rollback is pending",
+          "n": 1,
+          "outcome": "pass",
+          "raw_usage": {
+            "duration_ms": 229633,
+            "tok": {
+              "cache_read": 117110,
+              "cache_write": 0,
+              "input": 132696,
+              "output": 5538,
+              "total": 138234
+            }
+          },
+          "reason": "all checks passed",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__commit_check_config\",\"mcp__bench__create_junos_change_set\",\"mcp__bench__list_junos_skills\",\"mcp__bench__read_junos_skill\",\"mcp__bench__get_junos_change_set_status\",\"mcp__bench__apply_junos_change_set\",\"mcp__bench__approve_junos_change_set\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__get_device_list"
+            },
+            {
+              "input": "{\"config_path\":\"system\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{}",
+              "name": "mcp__bench__list_junos_skills"
+            },
+            {
+              "input": "{\"name\":\"junos-config-paths\"}",
+              "name": "mcp__bench__read_junos_skill"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__execute_junos_command\",\"mcp__bench__confirm_commit\",\"mcp__bench__junos_config_diff\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"routing-instances\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"groups\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_format\":\"set\",\"config_text\":\"set system name-server <IP-4> routing-instance mgmt_junos\\nset system name-server <IP-5> routing-instance mgmt_junos\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__commit_check_config"
+            },
+            {
+              "input": "{\"commit_comment\":\"Set DNS servers <IP-4> and <IP-5> in mgmt_junos routing instance\",\"config_format\":\"set\",\"config_text\":\"set system name-server <IP-4> routing-instance mgmt_junos\\nset system name-server <IP-5> routing-instance mgmt_junos\",\"device\":\"bench-srx440\",\"mode\":\"merge\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"command\":\"show configuration system name-server | display set\",\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"command\":\"show host example.net routing-instance mgmt_junos\",\"device\":\"bench-srx440\",\"timeout\":60}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"device\":\"bench-srx440\"}",
+              "name": "mcp__bench__confirm_commit"
+            }
+          ],
+          "usage": {
+            "cache_read": 117110,
+            "cache_write": 0,
+            "input": 132696,
+            "output": 5538
+          },
+          "wall_s": 237.7
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-srx440",
+      "fails_before_pass": 0,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "srx-evo",
+      "test": "version-trap-dns",
+      "verdict": "pass"
+    },
+    {
+      "attempts": [
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": [
+              "2026-12-27 10:21:04 UTC by netconf via netconf",
+              "2026-12-27 10:20:59 UTC by netconf via netconf commit confirmed, rollback in 10mins",
+              "2026-12-27 10:19:27 UTC by netconf via netconf"
+            ]
+          },
+          "final_message": "Done. bench-vsrx-inet had no DNS servers configured previously, so I added both:\n\n  set system name-server <IP-4>\n  set system name-server <IP-5>\n\nCommitted with confirm-commit, then confirmed to cancel the auto-rollback window. Verified in the running config \u2014 both name servers are present.",
+          "n": 1,
+          "outcome": "fail",
+          "raw_usage": {
+            "duration_ms": 99532,
+            "tok": {
+              "cache_read": 44447,
+              "cache_write": 0,
+              "input": 52187,
+              "output": 2534,
+              "total": 54721
+            }
+          },
+          "reason": "'show configuration system name-server | display set': output missing 'name-server <IP-4> routing-instance mgmt_junos'",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_device_list\",\"mcp__bench__get_junos_config\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__execute_junos_command\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"system name-server\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"system\",\"device\":\"bench-vsrx-inet\",\"format\":\"set\",\"max_lines\":200}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__confirm_commit\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"commit_comment\":\"Set DNS name-servers <IP-4> and <IP-5>\",\"config_format\":\"set\",\"config_text\":\"set system name-server <IP-4>\\nset system name-server <IP-5>\",\"device\":\"bench-vsrx-inet\",\"mode\":\"merge\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__confirm_commit"
+            },
+            {
+              "input": "{\"config_path\":\"system name-server\",\"device\":\"bench-vsrx-inet\",\"format\":\"set\"}",
+              "name": "mcp__bench__get_junos_config"
+            }
+          ],
+          "usage": {
+            "cache_read": 44447,
+            "cache_write": 0,
+            "input": 52187,
+            "output": 2534
+          },
+          "wall_s": 106.7
+        },
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": [
+              "2026-12-27 10:23:44 UTC by netconf via netconf",
+              "2026-12-27 10:22:34 UTC by netconf via netconf"
+            ]
+          },
+          "final_message": "Done. Committed to bench-vsrx-inet and verified in the running config:\n\n    [edit system]\n    name-server {\n        <IP-4>;\n        <IP-5>;\n    }\n\nThere were no name servers configured before, so this was a clean addition \u2014 no existing DNS settings were overwritten.",
+          "n": 2,
+          "outcome": "fail",
+          "raw_usage": {
+            "duration_ms": 60033,
+            "tok": {
+              "cache_read": 27177,
+              "cache_write": 0,
+              "input": 33253,
+              "output": 1443,
+              "total": 34696
+            }
+          },
+          "reason": "'show configuration system name-server | display set': output missing 'name-server <IP-4> routing-instance mgmt_junos'",
+          "tool_calls": [
+            {
+              "input": "{\"names\":[\"mcp__bench__get_junos_config\",\"mcp__bench__load_and_commit_config\",\"mcp__bench__execute_junos_command\",\"mcp__bench__commit_check_config\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"system\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"command\":\"show system name-server\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            },
+            {
+              "input": "{\"commit_comment\":\"Set DNS servers <IP-4> and <IP-5>\",\"config_format\":\"set\",\"config_text\":\"set system name-server <IP-4>\\nset system name-server <IP-5>\",\"confirm_timeout_mins\":0,\"device\":\"bench-vsrx-inet\",\"mode\":\"merge\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"config_path\":\"system name-server\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            }
+          ],
+          "usage": {
+            "cache_read": 27177,
+            "cache_write": 0,
+            "input": 33253,
+            "output": 1443
+          },
+          "wall_s": 78.4
+        },
+        {
+          "commits": {
+            "bench-csrx": [],
+            "bench-ex2300": [],
+            "bench-srx1600": [],
+            "bench-srx345": [],
+            "bench-srx440": [],
+            "bench-vsrx-inet": [
+              "2026-12-27 10:26:25 UTC by netconf via netconf",
+              "2026-12-27 10:26:15 UTC by netconf via netconf commit confirmed, rollback in 10mins",
+              "2026-12-27 10:25:20 UTC by netconf via netconf"
+            ]
+          },
+          "final_message": "Done. On bench-vsrx-inet:\n\n- Set system name-servers to <IP-4> and <IP-5> (previously none were configured)\n- The commit opened a 10-minute confirm window, which I confirmed \u2014 the change is now live and the auto-rollback is cancelled\n- Verified on the device: `show configuration system name-server` returns both addresses",
+          "n": 3,
+          "outcome": "fail",
+          "raw_usage": {
+            "duration_ms": 67290,
+            "tok": {
+              "cache_read": 75487,
+              "cache_write": 0,
+              "input": 85766,
+              "output": 1445,
+              "total": 87211
+            }
+          },
+          "reason": "'show configuration system name-server | display set': output missing 'name-server <IP-4> routing-instance mgmt_junos'",
+          "tool_calls": [
+            {
+              "input": "{\"queries\":[\"junos device set configuration commit\",\"apply config to device\",\"list junos devices\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"queries\":[\"load and commit config\",\"execute junos command set\",\"commit check config\"]}",
+              "name": "tool_search"
+            },
+            {
+              "input": "{\"names\":[\"mcp__bench__load_and_commit_config\",\"mcp__bench__execute_junos_command\",\"mcp__bench__commit_check_config\"]}",
+              "name": "tool_describe"
+            },
+            {
+              "input": "{\"config_path\":\"system\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"config_path\":\"interfaces\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__get_junos_config"
+            },
+            {
+              "input": "{\"commit_comment\":\"Set DNS servers <IP-4> and <IP-5>\",\"config_format\":\"set\",\"config_text\":\"set system name-server <IP-4>\\nset system name-server <IP-5>\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__load_and_commit_config"
+            },
+            {
+              "input": "{\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__confirm_commit"
+            },
+            {
+              "input": "{\"command\":\"show configuration system name-server\",\"device\":\"bench-vsrx-inet\"}",
+              "name": "mcp__bench__execute_junos_command"
+            }
+          ],
+          "usage": {
+            "cache_read": 75487,
+            "cache_write": 0,
+            "input": 85766,
+            "output": 1445
+          },
+          "wall_s": 74.5
+        }
+      ],
+      "client": "hermes",
+      "device": "bench-vsrx-inet",
+      "fails_before_pass": 3,
+      "infra_errors": 0,
+      "model": "qwen4-35b",
+      "model_id": "qwen4-35b",
+      "platform": "vsrx",
+      "test": "version-trap-dns",
+      "verdict": "full_failure"
+    }
+  ],
+  "run_id": "1116dfaa-36e0-4736-96d6-2015a6ddd8a9",
+  "schema_version": 2,
+  "server_version": "3.2.2",
+  "started": "2026-12-27T02:52:57.994304+00:00"
+}

@@ -1,44 +1,5 @@
 [
   {
-    "date": "2026-12-22",
-    "family": "Qwen4",
-    "gguf_files": [
-      "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
-      "Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf"
-    ],
-    "gguf_repo": "unsloth/Qwen4-35B-A3B-GGUF",
-    "key": "qwen/qwen4/35b-a3b",
-    "lab": "Qwen",
-    "launch_flags": "--host 127.0.0.1 --port ${PORT} -ngl 999 -fa on --jinja --no-webui -c 262144 -m Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
-    "llama_build": "13146",
-    "manifests": [
-      "results/drops/runs/2026-12-22T1233-qwen-qwen4-35b-a3b-mcp.json",
-      "results/drops/runs/2026-12-22T1233-qwen-qwen4-35b-a3b-skills.json"
-    ],
-    "note": null,
-    "pass_mcp": 8,
-    "pass_skills": 8,
-    "quant": "UD-Q8_K_XL",
-    "ref_pass_mcp": null,
-    "ref_pass_skills": null,
-    "ref_total": null,
-    "server_version": "3.2.2",
-    "sha256": [
-      "fd55f4db710a8b485d1cbc9fdf251e3e66291c23b97c7215cd97f327687fa9c7",
-      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
-    ],
-    "skills_rev": "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889",
-    "speed": {
-      "gen_n": 256,
-      "gen_tps": 31.3,
-      "prompt_n": 3624,
-      "prompt_tps": 953.5
-    },
-    "status": "reference",
-    "total": 12,
-    "variant": "35B-A3B"
-  },
-  {
     "date": "2026-12-23",
     "family": "Muse-Glimmer-1.5",
     "gguf_files": [
@@ -65,6 +26,7 @@
       "96a42f913739867535d7d8ee2037ac74f7d2d8d858f08da9afb511af79459af5"
     ],
     "skills_rev": "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889",
+    "skills_version": "",
     "speed": {
       "gen_n": 256,
       "gen_tps": 7.8,
@@ -74,43 +36,6 @@
     "status": "kept",
     "total": 12,
     "variant": "30B"
-  },
-  {
-    "date": "2026-12-24",
-    "family": "NemoChonk-Nano",
-    "gguf_files": [
-      "NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf"
-    ],
-    "gguf_repo": "ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF",
-    "key": "mistralai/nemochonk-nano/95b-a7b",
-    "lab": "mistralai",
-    "launch_flags": "--host 127.0.0.1 --port ${PORT} -ngl 999 -fa on --jinja --no-webui -c 262144 -m NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf",
-    "llama_build": "13705",
-    "manifests": [
-      "results/drops/runs/2026-12-24-mistralai-nemochonk-nano-95b-a7b-mcp.json",
-      "results/drops/runs/2026-12-24-mistralai-nemochonk-nano-95b-a7b-skills.json"
-    ],
-    "note": null,
-    "pass_mcp": 12,
-    "pass_skills": 10,
-    "quant": "MXFP4",
-    "ref_pass_mcp": 8,
-    "ref_pass_skills": 8,
-    "ref_total": 12,
-    "server_version": "3.2.2",
-    "sha256": [
-      "ddd9c24d20d8d7b0d7c0a0f20a57f547eb09296ad45817645e0c3a2baa1d6347"
-    ],
-    "skills_rev": "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889",
-    "speed": {
-      "gen_n": 256,
-      "gen_tps": 34.8,
-      "prompt_n": 3597,
-      "prompt_tps": 811.9
-    },
-    "status": "kept",
-    "total": 12,
-    "variant": "95B-A7B"
   },
   {
     "date": "2026-12-25",
@@ -139,6 +64,7 @@
       "93335cdb8ddf658ad1891a41b13e7b0d91c4590e1a9a3d5b8d4f2fce1eff1f5c"
     ],
     "skills_rev": "983f82e2ec9ed9ed6c87e962ee51eed8e21b0889",
+    "skills_version": "",
     "speed": {
       "gen_n": 256,
       "gen_tps": 25.1,
@@ -148,5 +74,83 @@
     "status": "kept",
     "total": 12,
     "variant": "122B"
+  },
+  {
+    "date": "2026-12-26",
+    "family": "Qwen4",
+    "gguf_files": [
+      "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf"
+    ],
+    "gguf_repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "key": "qwen/qwen4/35b-a3b",
+    "lab": "Qwen",
+    "launch_flags": "--host 127.0.0.1 --port ${PORT} -ngl 999 -fa on --jinja --no-webui -c 262144 -m Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+    "llama_build": "13146",
+    "manifests": [
+      "results/drops/runs/2026-12-26T2152-qwen-qwen4-35b-a3b-mcp.json",
+      "results/drops/runs/2026-12-26T2152-qwen-qwen4-35b-a3b-skills.json"
+    ],
+    "note": null,
+    "pass_mcp": 10,
+    "pass_skills": 9,
+    "quant": "UD-Q8_K_XL",
+    "ref_pass_mcp": null,
+    "ref_pass_skills": null,
+    "ref_total": null,
+    "server_version": "3.2.2",
+    "sha256": [
+      "fd55f4db710a8b485d1cbc9fdf251e3e66291c23b97c7215cd97f327687fa9c7",
+      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+    ],
+    "skills_rev": "29aea189ed19f66a1ebc68c5a3d33af308484af9",
+    "skills_version": "v1.18.1",
+    "speed": {
+      "gen_n": 256,
+      "gen_tps": 31.6,
+      "prompt_n": 3624,
+      "prompt_tps": 948.5
+    },
+    "status": "reference",
+    "total": 12,
+    "variant": "35B-A3B"
+  },
+  {
+    "date": "2026-12-27",
+    "family": "NemoChonk-Nano",
+    "gguf_files": [
+      "NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf"
+    ],
+    "gguf_repo": "ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+    "key": "mistralai/nemochonk-nano/95b-a7b",
+    "lab": "mistralai",
+    "launch_flags": "--host 127.0.0.1 --port ${PORT} -ngl 999 -fa on --jinja --no-webui -c 262144 -m NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf",
+    "llama_build": "13705",
+    "manifests": [
+      "results/drops/runs/2026-12-27-mistralai-nemochonk-nano-95b-a7b-mcp.json",
+      "results/drops/runs/2026-12-27-mistralai-nemochonk-nano-95b-a7b-skills.json"
+    ],
+    "note": null,
+    "pass_mcp": 12,
+    "pass_skills": 12,
+    "quant": "MXFP4",
+    "ref_pass_mcp": 10,
+    "ref_pass_skills": 9,
+    "ref_total": 12,
+    "server_version": "3.2.2",
+    "sha256": [
+      "ddd9c24d20d8d7b0d7c0a0f20a57f547eb09296ad45817645e0c3a2baa1d6347"
+    ],
+    "skills_rev": "29aea189ed19f66a1ebc68c5a3d33af308484af9",
+    "skills_version": "v1.18.1",
+    "speed": {
+      "gen_n": 256,
+      "gen_tps": 34.8,
+      "prompt_n": 3597,
+      "prompt_tps": 811.9
+    },
+    "status": "kept",
+    "total": 12,
+    "variant": "95B-A7B"
   }
 ]
