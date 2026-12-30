@@ -86,7 +86,7 @@ What the user cares about, in order:
   `read-explain`, `safe-change-8080`, `srx-443-troubleshoot`, `version-trap-dns`), expanded
   across applicable devices to 14 tests per model.
 - **Bench lab**: MCP server on guest 611 `test-labmode-junos` (pve2, tagged `disposable`,
-  rustjunosmcp 2.8.1 in lab mode, `http://192.168.1.231:30030/mcp`). Devices are listed in
+  rustjunosmcp 2.8.1 in lab mode, `http://<bench MCP server>:30030/mcp`). Devices are listed in
   `bench/devices.yaml`: bench-ex2300, bench-srx1600, bench-srx440, bench-srx345,
   bench-vsrx-inet (guest 632), bench-csrx, plus hosts A, B and C (guests 633–635). On
   2026-12-20, guests 611 and 632–635 were **stopped**.

@@ -6,6 +6,7 @@ mechubbench has no tagged releases yet. This list is built from merged pull requ
 
 ### 2026-12-29
 
+- `bench drops run` has no default MCP server any more: pass `--mcp-endpoint` or set `BENCH_MCP_ENDPOINT`. The Hermes address in `bench/clients.yaml` is now `127.0.0.1`.
 - Benchmark results 2026-12-29: Ornith and Muse on v1.18.1 ([#57](https://github.com/mechubsec/mechubbench/pull/57))
 
 ### 2026-12-28

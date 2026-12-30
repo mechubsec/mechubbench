@@ -428,6 +428,23 @@ def test_cli_parses_drops_run():
     assert (args.only, args.quant) == ("meta-models/Muse-Glimmer-1.5-30B", "Q8_0")
 
 
+def test_cli_drops_run_has_no_lab_endpoint_default(monkeypatch, tmp_path):
+    from mechubbench import cli
+
+    token_file = tmp_path / "token"
+    token_file.write_text("fake")
+    command = ["drops", "run", "--mcp-token-file", str(token_file),
+               "--setup-token-file", str(token_file)]  # fmt: skip
+    monkeypatch.delenv("BENCH_MCP_ENDPOINT", raising=False)
+    args = cli.build_parser().parse_args(command)
+    assert args.mcp_endpoint is None
+    with pytest.raises(ValueError, match="BENCH_MCP_ENDPOINT"):
+        cli._drops_deps(args)
+    monkeypatch.setenv("BENCH_MCP_ENDPOINT", "http://192.0.2.10:30030/mcp")
+    args = cli.build_parser().parse_args(command)
+    assert args.mcp_endpoint == "http://192.0.2.10:30030/mcp"
+
+
 def test_cli_quant_without_only_is_refused():
     from mechubbench import cli
 

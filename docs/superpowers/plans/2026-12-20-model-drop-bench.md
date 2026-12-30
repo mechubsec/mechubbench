@@ -295,7 +295,7 @@ def test_dry_run_downloads_nothing_and_opens_no_pr(deps): ...
 
 No new code; every step has a check.
 
-- [ ] **Step 1:** Upgrade bench MCP guest 611 to rustjunosmcp v3.2.2 (lab mode, same inventory and tokens). Verify: the MCP `initialize` response from `http://192.168.1.231:30030/mcp` reports server version `3.2.2`. First confirm 611 is tagged `disposable` and not `protected`.
+- [ ] **Step 1:** Upgrade bench MCP guest 611 to rustjunosmcp v3.2.2 (lab mode, same inventory and tokens). Verify: the MCP `initialize` response from `http://<bench MCP server>:30030/mcp` reports server version `3.2.2`. First confirm 611 is tagged `disposable` and not `protected`.
 - [ ] **Step 2:** Re-record golden fingerprints on a clean lab with `bench matrix --record-golden …`, and commit `bench/golden-fingerprints.json`.
 - [ ] **Step 3:** On strix, clone mechubbench to `~/mechubbench`, clone fwskillsshare to `~/fwskillsshare`, run `uv sync`, then `bash scripts/vendor_mecmcp_redact.sh`. Copy the `.env.bench-token` and `.env.bench-setup-token` files (mode 0600) and confirm `ssh root@pve2.mechub.org true` and `gh auth status` succeed from strix.
 - [ ] **Step 4:** Run `uv run bench drops run --dry-run`. Expected: a candidate list, fit picks and a lab health report; no downloads and no PRs.

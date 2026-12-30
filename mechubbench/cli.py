@@ -662,6 +662,8 @@ def _drops_deps(args: argparse.Namespace) -> cycle.CycleDeps:
     operator_token = _read_token(args.setup_token_file, "BENCH_SETUP_TOKEN")
     if not agent_token or not operator_token:
         raise ValueError("need the agent and operator bench token files")
+    if not args.mcp_endpoint:
+        raise ValueError("need --mcp-endpoint (or BENCH_MCP_ENDPOINT)")
     config = load_clients(Path(args.clients_config))
     skills = config["hermes"]["skills"]
     skills_dir = Path(args.skills_dir).expanduser()
@@ -981,7 +983,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     drops_run.add_argument("--swap-config", default="~/.config/llama-swap/config.yaml")
     drops_run.add_argument("--base-url", default="http://127.0.0.1:8081/v1")
-    drops_run.add_argument("--mcp-endpoint", default="http://192.168.1.231:30030/mcp")
+    drops_run.add_argument(
+        "--mcp-endpoint", default=os.environ.get("BENCH_MCP_ENDPOINT"),
+        help="Bench-lab MCP server URL (or BENCH_MCP_ENDPOINT env var)")  # fmt: skip
     drops_run.add_argument("--mcp-token-file", default=".env.bench-token")
     drops_run.add_argument("--setup-token-file", default=".env.bench-setup-token")
     drops_run.add_argument("--skills-dir", default="~/fwskillsshare/skills")
