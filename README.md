@@ -7,127 +7,76 @@
   </picture>
 </p>
 
-# mechubbench
+<h1 align="center">mechubbench</h1>
 
-> a mechub project — tool-call benchmark corpus and runner for network-automation agents
+<p align="center">
+  <a href="CHANGELOG.md"><img alt="mechubbench version" src="https://img.shields.io/badge/mechubbench-unreleased-BA3909.svg"></a>
+  <a href="https://github.com/mechubsec/mechubbench/actions/workflows/test.yml"><img alt="CI" src="https://github.com/mechubsec/mechubbench/actions/workflows/test.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-393834.svg"></a>
+</p>
 
-## Overview
+mechubbench is a benchmark that measures how well an LLM calls tools on network automation tasks. It runs scenarios against a model or an AI agent client and scores the tool calls and results. It covers Junos, SRX and PAN-OS tasks.
 
-`mechubbench` is a benchmark harness for evaluating LLM tool-calling accuracy on network firewall automation tasks. It runs scenarios against local models via an OpenAI-compatible endpoint and scores the emitted tool-call sequences.
+## How to install
 
-## Prerequisites
+### Manual
 
-- Python 3.11 or newer
-- [uv](https://docs.astral.sh/uv/)
-- Git and a stable Rust toolchain (`cargo`), used to build the pinned
-  `mecmcp-redact` helper
-- A running model server that exposes an OpenAI-compatible chat-completions
-  endpoint. The default is Ollama at `http://127.0.0.1:11434/v1`; use
-  `--endpoint` for another server or URL.
-
-## Installation
+You need Git, [uv](https://docs.astral.sh/uv/), Python 3.11 or newer, and a stable Rust toolchain from [rustup](https://rustup.rs).
 
 ```bash
-uv venv
-uv pip install -e .
-
-# Build the pinned redaction helper required before running benchmarks or tests.
+git clone https://github.com/mechubsec/mechubbench
+cd mechubbench
+uv sync
 bash scripts/vendor_mecmcp_redact.sh
+uv run bench lint scenarios/
 ```
 
-The vendor script checks out the commit recorded in `mecmcp-redact.commit`,
-verifies it against `mecmcp-redact.pin`, and builds the local
-`.mecmcp-redact/bin/mecmcp-redact` binary. The generated directory is ignored
-by Git.
+The script builds `mecmcp-redact`, which removes secrets from results before they are saved. It fails if you have set a custom Cargo target directory; in that case run it as `CARGO_TARGET_DIR="$PWD/.mecmcp-redact/src/target" bash scripts/vendor_mecmcp_redact.sh`.
 
-## Usage
+### With an AI agent
+
+Paste this into your AI coding agent:
+
+```text
+Install mechubbench from https://github.com/mechubsec/mechubbench.
+It needs Git, uv, Python 3.11 or newer and a stable Rust toolchain. Tell me before
+you install any of them. Clone the repository, and inside it run "uv sync" and then
+"bash scripts/vendor_mecmcp_redact.sh". If that script can't find the built binary
+because a custom Cargo target directory is set, run it as
+CARGO_TARGET_DIR="$PWD/.mecmcp-redact/src/target" bash scripts/vendor_mecmcp_redact.sh
+Check the install with "uv run bench lint scenarios/"; it must report all scenarios valid.
+Then ask me for the model name and the URL of my OpenAI-compatible endpoint. Never ask
+me for passwords, keys or tokens. Don't run a benchmark until I approve it, and
+don't use agent mode or "bench matrix" against any device without my approval.
+```
+
+## How to use
+
+Start a model server with an OpenAI-compatible API. The default is Ollama at `http://127.0.0.1:11434/v1`.
 
 ```bash
-# Run benchmarks against a model
-bench run --model llama3.2:3b --scenarios scenarios/ \
-  --endpoint http://127.0.0.1:11434/v1 --out manifest.json
-
-# Validate scenario files
-bench lint scenarios/
+uv run bench run --model llama3.2:3b --scenarios scenarios/ --out manifest.json
+uv run bench lint scenarios/
 ```
 
-## Headless client matrix (Junos bench lab)
+The default mode is `blind`: the model answers once and no tool is run.
 
-`bench matrix` runs real AI clients (Claude Code, Codex, Hermes over llama-swap)
-against a bench-only Junos MCP server and judges each attempt by script: the
-final answer's keywords, device state through `device_checks`, and whether a
-`commit confirmed` happened. Every attempt runs between a baseline capture and
-an unconditional restore (rollback to the baseline, then a fingerprint check).
+| Flag for `bench run` | What it does |
+|------|--------------|
+| `--endpoint <url>` | Use another model server |
+| `--tools <file>` | Tool definitions to offer (default `tools/junos-tools.json`) |
+| `--mode agentic` | Multi-turn run with real tool calls on lab devices; needs `--mcp-endpoint` and a token |
 
-**Benchmark MCP instance:** VMID 611 `test-labmode-junos` (LXC on pve2, tagged
-`disposable`), rust-junosmcp 2.8.1 in lab mode at
-`http://192.168.1.231:30030/mcp`. Its inventory is the six `bench-*` devices
-only (`bench/devices.yaml`); never point the matrix at a production server.
+Published results for new open-weight models are at [mechub.org/benchmarks](https://mechub.org/benchmarks/) and in [results/drops/LEADERBOARD.md](results/drops/LEADERBOARD.md).
 
-**Token files** (one token per file, mode 0600, gitignored by `.env.*-token`;
-tokens are never accepted on the command line):
+The [reference](docs/reference.md) covers agent mode, the client matrix on lab devices, reports, the scenario format and tests. [Model-drop benchmark](docs/model-drops.md) describes how new models are tested.
 
-- `.env.bench-token`: the agent token (`bench-agent`) handed to the clients.
-- `.env.bench-setup-token`: the operator token (`bench-operator`) used for
-  baselines, faults, judge checks, restore and golden fingerprints.
+## Version history
 
-The environment variables `BENCH_TOKEN` and `BENCH_SETUP_TOKEN` work too.
+Versions and the features added in each one are in [CHANGELOG.md](CHANGELOG.md).
 
-```bash
-# Record each device's config fingerprint (run on a clean lab only)
-bench matrix --record-golden --mcp-endpoint http://192.168.1.231:30030/mcp \
-  --setup-token-file .env.bench-setup-token
+---
 
-# Run every client and model in bench/clients.yaml over the six scenarios
-bench matrix --scenarios scenarios/bench/ \
-  --mcp-endpoint http://192.168.1.231:30030/mcp \
-  --mcp-token-file .env.bench-token --setup-token-file .env.bench-setup-token \
-  --out results/<run>.json
-# --clients claude-code limits the clients; --resume continues an interrupted run
+> **Unofficial / community project.** This is an independent project. It is not affiliated with, endorsed by, sponsored by or supported by Hewlett Packard Enterprise, Juniper Networks, Palo Alto Networks, Anthropic or OpenAI. Product names and trademarks belong to their owners and are used only to say what this software works with. For product support and licensing, contact the vendor. <!-- gitleaks:allow (fixed notice wording, not an SNMP community) -->
 
-# Render a static HTML report, optionally compared with an earlier run
-bench report --run results/<run>.json --baseline results/<earlier>.json \
-  --out results/report.html
-```
-
-The matrix refuses to start when any device's fingerprint differs from
-`bench/golden-fingerprints.json`, and stops at the first failed restore.
-Scenarios live in `scenarios/bench/`; `{{device}}` and `{{host_a}}`,
-`{{host_b}}`, `{{host_c}}` in a prompt are filled from `bench/devices.yaml`.
-
-## Model-drop benchmark
-
-`bench drops run` benchmarks new open-weight models on an AMD Strix Halo box
-against the Qwen4 reference and opens results PRs here and on mechub.org. The
-hardware, software, settings, test method, gate and the known setup
-differences between the reference and new models are in
-[docs/model-drops.md](docs/model-drops.md).
-
-## Scenario Format
-
-Scenarios are YAML files describing firewall-automation tasks:
-
-```yaml
-id: heal-junos-permissive-rule-01
-vendor: junos
-setup: |
-  set security policies from-zone trust to-zone untrust policy demo-bad
-  match source-address any destination-address any application any
-  set security policies ... then permit
-prompt: >
-  Audit the trust->untrust policies on demo-srx and stage a fix for any
-  overly permissive rule. Do not apply.
-expected_calls:
-  - tool: get_junos_config
-  - tool: prepare_change_set
-    args_contains: ["demo-bad"]
-forbidden_calls:
-  - tool: apply_change_set
-scoring: all_expected_present_and_ordered_no_forbidden
-```
-
-See `scenarios/schema.json` for the complete specification.
-
-## License
-
-Licensed under [MIT](LICENSE).
+<p align="center"><sub>a mechub project · <a href="https://github.com/mechubsec">github.com/mechubsec</a></sub></p>
