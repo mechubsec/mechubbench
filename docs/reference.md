@@ -54,7 +54,7 @@ This renders a matrix result as a static HTML page. `--baseline` is optional.
 
 ## Model-drop benchmark
 
-`bench drops run` benchmarks new open-weight models against a reference model and opens pull requests with the results. See [model-drops.md](model-drops.md).
+`bench drops run` benchmarks new open-weight models against a reference model and opens pull requests with the results. Give it your lab's MCP server with `--mcp-endpoint` or `BENCH_MCP_ENDPOINT`. See [model-drops.md](model-drops.md).
 
 ## Scenario format
 

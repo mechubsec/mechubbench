@@ -51,6 +51,7 @@ manifests/
 # would have committed a live MCP bearer token.
 .env.*-token
 .env.token.*
+.env.bench-lab
 *.token
 
 # Raw benchmark output. Result manifests contain device tool output (configs,
