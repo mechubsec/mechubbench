@@ -1114,3 +1114,19 @@ def test_quoted_declared_device_name_and_empty_name_left_alone():
     out = redact.redact_manifest(manifest, ["example-fw"])
 
     assert out["note"] == "'example-fw' ''"
+
+
+def test_unquoted_assigned_device_name_in_mismatch_messages_masked():
+    entry = {
+        "args": {"device": "example-fw"},
+        "result": {"error": "do not match assigned device example-fw"},
+        "tool_error": "forbidden: device_mismatch requested={} assigned=example-fw",
+        "note": "assigned device example-fw-2",
+    }
+
+    out = redact.redact_manifest({"transcript": [entry]})["transcript"][0]
+
+    name = out["args"]["device"]
+    assert out["result"]["error"] == f"do not match assigned device {name}"
+    assert out["tool_error"].endswith(f"assigned={name}")
+    assert out["note"] == "assigned device example-fw-2"
