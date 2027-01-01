@@ -37,6 +37,16 @@ def test_pick_quant_none_when_nothing_fits():
     assert pick_quant([("Q4_K_M/m.gguf", 101 * GIB)]) is None
 
 
+def test_pick_quant_budget_is_inclusive_to_the_byte():
+    shards = [
+        ("Q8_0/m-00001-of-00002.gguf", 6 * GIB),
+        ("Q8_0/m-00002-of-00002.gguf", 4 * GIB),
+    ]
+    smaller = ("Q4_K_M/m.gguf", 5 * GIB)
+    assert pick_quant([*shards, smaller], budget_bytes=10 * GIB).quant == "Q8_0"
+    assert pick_quant([*shards, smaller], budget_bytes=10 * GIB - 1).quant == "Q4_K_M"
+
+
 # unsloth/Qwen4-35B-A3B-GGUF ships draft/MTP GGUFs carrying quant tokens next to
 # the real weights (verified live 2026-12-20; the middle of each name is elided
 # in the finding, so these names are representative).
