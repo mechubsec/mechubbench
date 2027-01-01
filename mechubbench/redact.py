@@ -441,9 +441,10 @@ class _RedactionState:
             self._id_placeholders[cache_key] = f"<{kind}-{self._id_counters[kind]}>"
         return self._id_placeholders[cache_key]
 
-    def mask_quoted_hostnames(self, json_text: str) -> str:
-        """Give quoted copies of already-masked device names (server error
-        text, for example) the same placeholder."""
+    def mask_hostname_mentions(self, json_text: str) -> str:
+        """Give copies of already-masked device names in free text the same
+        placeholder: quoted ones (server error text, for example) and the
+        assigned device in the runner's device-mismatch messages."""
         for (kind, value), placeholder in self._id_placeholders.items():
             if kind != "HOSTNAME" or not value:
                 continue
@@ -452,6 +453,11 @@ class _RedactionState:
                 json_text = json_text.replace(
                     f"{quote}{escaped}{quote}", f"{quote}{placeholder}{quote}"
                 )
+            json_text = re.sub(
+                rf"(assigned=|assigned device ){re.escape(escaped)}(?![\w-]|\.\w)",
+                lambda match: match.group(1) + placeholder,
+                json_text,
+            )
         return json_text
 
 
@@ -721,5 +727,5 @@ def redact_manifest(
     """
     state = _RedactionState(frozenset(allowed_literals) if allowed_literals else None)
     masked = _redact_obj(copy.deepcopy(manifest), state=state)
-    text = state.mask_quoted_hostnames(json.dumps(masked))
+    text = state.mask_hostname_mentions(json.dumps(masked))
     return json.loads(mecmcp_redact.redact_json_str(text))

@@ -6,6 +6,7 @@ mechubbench has no tagged releases yet. This list is built from merged pull requ
 
 ### 2027-01-01
 
+- Redaction now masks the assigned device name in device-mismatch messages ([#64](https://github.com/mechubsec/mechubbench/pull/64)).
 - Redaction now masks an IPv4 address that follows a dotted field path, and a quoted copy of a masked device name such as one inside `tool_error` ([#63](https://github.com/mechubsec/mechubbench/pull/63)).
 - The harness now applies its read-only command check to `execute_panos_op` as well as `execute_junos_command` ([#62](https://github.com/mechubsec/mechubbench/pull/62)).
 
