@@ -4,6 +4,10 @@ mechubbench has no tagged releases yet. This list is built from merged pull requ
 
 ## Unreleased
 
+### 2027-01-01
+
+- The harness now applies its read-only command check to `execute_panos_op` as well as `execute_junos_command` ([#62](https://github.com/mechubsec/mechubbench/pull/62)).
+
 ### 2026-12-29
 
 - `bench drops run` has no default MCP server any more: pass `--mcp-endpoint` or set `BENCH_MCP_ENDPOINT`. The Hermes address in `bench/clients.yaml` is now `127.0.0.1`.
