@@ -1076,3 +1076,41 @@ def test_config_digest_hashes_redacted_not_raw_text():
     assert "CONFIG DIGEST" in result
     raw_digest = hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
     assert raw_digest not in result, "digest hashed the raw (unredacted) config"
+
+
+# 198.18.0.0/15 is reserved for benchmarking (RFC 2544). The RFC 5737
+# documentation ranges can't be used here: the masker keeps them on purpose.
+def test_ipv4_after_a_dotted_field_path_redacted():
+    out = redact._redact_text("system.name-server.198.18.0.1,198.18.0.2")
+
+    assert out == "system.name-server.<IP-1>,<IP-2>"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["1.198.18.0.1", "build 10.198.18.0.1", "1.3.6.1.4.1.2636.3.1.1.0",
+     "v1.198.18.0.1", "release-10.198.18.0.1"],
+)
+def test_five_part_number_not_treated_as_ipv4(text):
+    assert redact._redact_text(text) == text
+
+
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_quoted_device_name_in_tool_error_gets_device_placeholder(quote):
+    entry = {
+        "tool_error": f"not authorized for router {quote}example-fw{quote}",
+        "args": {"device": "example-fw"},
+    }
+
+    out = redact.redact_manifest({"transcript": [entry]})["transcript"][0]
+
+    placeholder = out["args"]["device"]
+    assert out["tool_error"] == f"not authorized for router {quote}{placeholder}{quote}"
+
+
+def test_quoted_declared_device_name_and_empty_name_left_alone():
+    manifest = {"device": "example-fw", "router": "", "note": "'example-fw' ''"}
+
+    out = redact.redact_manifest(manifest, ["example-fw"])
+
+    assert out["note"] == "'example-fw' ''"
