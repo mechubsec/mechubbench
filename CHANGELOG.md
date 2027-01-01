@@ -6,7 +6,7 @@ mechubbench has no tagged releases yet. This list is built from merged pull requ
 
 ### 2027-01-01
 
-- Removed the legacy direct-API scripts `run_benchmark.py`, `run_holdout.sh` and `analyze_results.py`; use `bench run`.
+- Removed the legacy direct-API scripts `run_benchmark.py`, `run_holdout.sh` and `analyze_results.py`; use `bench run` ([#67](https://github.com/mechubsec/mechubbench/pull/67)).
 - ci: move the shared gitleaks workflow pin ([#66](https://github.com/mechubsec/mechubbench/pull/66))
 - Ran the current masker over the old result manifests in `results/`. Pass/fail and scores are unchanged ([#65](https://github.com/mechubsec/mechubbench/pull/65)).
 - Redaction now masks the assigned device name in device-mismatch messages ([#64](https://github.com/mechubsec/mechubbench/pull/64)).
