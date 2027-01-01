@@ -71,6 +71,10 @@ Published results for new open-weight models are at [mechub.org/benchmarks](http
 
 The [reference](docs/reference.md) covers agent mode, the client matrix on lab devices, reports, the scenario format and tests. [Model-drop benchmark](docs/model-drops.md) describes how new models are tested.
 
+## Reporting a vulnerability
+
+Please report vulnerabilities privately, not in a public issue: [open a private report](https://github.com/mechubsec/mechubbench/security/advisories/new). See the [security policy](https://github.com/mechubsec/.github/blob/main/SECURITY.md).
+
 ## Version history
 
 Versions and the features added in each one are in [CHANGELOG.md](CHANGELOG.md).
