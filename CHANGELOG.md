@@ -6,10 +6,14 @@ mechubbench has no tagged releases yet. This list is built from merged pull requ
 
 ### 2027-01-01
 
+- Removed the legacy direct-API scripts `run_benchmark.py`, `run_holdout.sh` and `analyze_results.py`; use `bench run`.
+- ci: move the shared gitleaks workflow pin ([#66](https://github.com/mechubsec/mechubbench/pull/66))
 - Ran the current masker over the old result manifests in `results/`. Pass/fail and scores are unchanged ([#65](https://github.com/mechubsec/mechubbench/pull/65)).
 - Redaction now masks the assigned device name in device-mismatch messages ([#64](https://github.com/mechubsec/mechubbench/pull/64)).
 - Redaction now masks an IPv4 address that follows a dotted field path, and a quoted copy of a masked device name such as one inside `tool_error` ([#63](https://github.com/mechubsec/mechubbench/pull/63)).
 - The harness now applies its read-only command check to `execute_panos_op` as well as `execute_junos_command` ([#62](https://github.com/mechubsec/mechubbench/pull/62)).
+- docs: say how to report vulnerabilities privately ([#61](https://github.com/mechubsec/mechubbench/pull/61))
+- test(drops): pin pick_quant's budget as inclusive ([#60](https://github.com/mechubsec/mechubbench/pull/60))
 
 ### 2026-12-29
 
