@@ -101,9 +101,13 @@ _SSH_KEY_RE = re.compile(
 # the literal is adjacent to `_` on one or both sides, and `\b` never sees a
 # transition there.
 _IPV4_RE = re.compile(
-    r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"
+    r"(?<!\d)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"
     r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:/\d{1,2})?(?!\d)(?!\.\d)"
 )
+
+# An all-digit segment right before a match means it is the tail of a longer
+# number (a version or OID). A field path such as `name-server.` does not.
+_NUMERIC_SEGMENT_RE = re.compile(r"(?<![A-Za-z0-9])[vV]?\d+\.\Z")
 
 # IPv6 candidate: any maximal run of hex/colon/dot characters that contains
 # at least one colon, with an optional CIDR suffix. This is deliberately
@@ -437,6 +441,19 @@ class _RedactionState:
             self._id_placeholders[cache_key] = f"<{kind}-{self._id_counters[kind]}>"
         return self._id_placeholders[cache_key]
 
+    def mask_quoted_hostnames(self, json_text: str) -> str:
+        """Give quoted copies of already-masked device names (server error
+        text, for example) the same placeholder."""
+        for (kind, value), placeholder in self._id_placeholders.items():
+            if kind != "HOSTNAME" or not value:
+                continue
+            escaped = json.dumps(value)[1:-1]
+            for quote in ("'", '\\"'):
+                json_text = json_text.replace(
+                    f"{quote}{escaped}{quote}", f"{quote}{placeholder}{quote}"
+                )
+        return json_text
+
 
 def _identifier_type_for_key(key: str) -> str | None:
     """Return the identifier placeholder type (HOSTNAME/SERIAL/USER/DOMAIN)
@@ -460,6 +477,9 @@ def _identifier_type_for_key(key: str) -> str | None:
 
 def _mask_ip_match(match: re.Match, state: _RedactionState) -> str:
     literal = match.group(0)
+    start = match.start()
+    if _NUMERIC_SEGMENT_RE.search(match.string[max(0, start - 32) : start]):
+        return literal
     address_part, sep, prefix = literal.partition("/")
     try:
         addr = ipaddress.ip_address(address_part)
@@ -701,4 +721,5 @@ def redact_manifest(
     """
     state = _RedactionState(frozenset(allowed_literals) if allowed_literals else None)
     masked = _redact_obj(copy.deepcopy(manifest), state=state)
-    return json.loads(mecmcp_redact.redact_json_str(json.dumps(masked)))
+    text = state.mask_quoted_hostnames(json.dumps(masked))
+    return json.loads(mecmcp_redact.redact_json_str(text))
