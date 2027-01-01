@@ -10,6 +10,7 @@ import json
 import logging
 import time
 import uuid
+import xml.etree.ElementTree as ElementTree  # nosec B405
 from datetime import datetime, timezone
 from typing import Any
 
@@ -438,8 +439,22 @@ _JUNOS_READ_ONLY_PIPE_WORDS = {"match", "except", "find", "count", "last", "no-m
 _JUNOS_READ_ONLY_DISPLAY_MODES = {"xml", "json", "set"}
 
 
-def non_read_only_junos_command_error(tool_name: str, tool_args: dict) -> str | None:
-    """Harness-side check that execute_junos_command's free-form argument is read-only.
+def _is_panos_show_command(command: object) -> bool:
+    """Return True if `command` is a single XML element rooted at <show>."""
+    # Refusing declarations first keeps DTDs and entities away from the parser.
+    if not isinstance(command, str) or "<!" in command or "<?" in command:
+        return False
+    try:
+        return ElementTree.fromstring(command).tag == "show"  # nosec B314
+    except (ElementTree.ParseError, ValueError):
+        return False
+
+
+def non_read_only_command_error(tool_name: str, tool_args: dict) -> str | None:
+    """Harness-side check that a free-form command argument is read-only.
+
+    Covers execute_junos_command and execute_panos_op; the latter must be a
+    single XML element rooted at <show>. For execute_junos_command:
 
     execute_junos_command is classed "read" in ALLOWED_AGENT_TOOLS, but it
     takes an arbitrary `command` string, so the "read" classification is only
@@ -456,11 +471,15 @@ def non_read_only_junos_command_error(tool_name: str, tool_args: dict) -> str | 
     whose first word is not a read-only filter (match/except/find/count/
     last/no-more/display, with display restricted to xml/json/set).
     """
-    if tool_name != "execute_junos_command":
+    if tool_name not in ("execute_junos_command", "execute_panos_op"):
         return None
     if not isinstance(tool_args, dict):
         return "forbidden: invalid_args"
     command = tool_args.get("command")
+    if tool_name == "execute_panos_op":
+        if _is_panos_show_command(command):
+            return None
+        return f"forbidden: not_read_only {tool_name}"
     if not isinstance(command, str) or not command.startswith("show "):
         return f"forbidden: not_read_only {tool_name}"
     if any(ord(ch) < 0x20 for ch in command) or ";" in command:
@@ -697,20 +716,18 @@ class AgenticRunner:
                             f"requested={device_pinned_from} assigned={self.device}"
                         )
                     elif (
-                        read_only_error := non_read_only_junos_command_error(tool_name, tool_args)
+                        read_only_error := non_read_only_command_error(tool_name, tool_args)
                     ) is not None:
-                        # Safety rail: execute_junos_command's `command` is a
-                        # free-form string. Trusting rustjunosmcp's server-side
-                        # blocklist alone would make the harness's own "read"
-                        # classification unenforced; refuse any command that
-                        # isn't a `show` here, independent of that denylist.
+                        # Safety rail: these tools take a free-form `command`
+                        # classed as "read", so the harness enforces that itself
+                        # instead of relying on the MCP server's checks.
                         logger.warning(
-                            f"Blocked non-read-only execute_junos_command: {tool_args.get('command')!r}"
+                            f"Blocked non-read-only {tool_name}: {tool_args.get('command')!r}"
                         )
                         tool_result = {
                             "error": (
                                 f"Tool {tool_name} refused: command is not read-only "
-                                f"(must start with 'show ')"
+                                f"(only show commands are allowed)"
                             )
                         }
                         tool_error = read_only_error
@@ -1254,10 +1271,10 @@ def run_scenario(
                     call["tool_error"] = f"forbidden: not_allowlisted {tool_name}"
             else:
                 # Same harness-side read-only check as the agentic path: blind
-                # mode never dispatches, but a proposed execute_junos_command
-                # with a non-`show` command must still fail scoring rather
+                # mode never dispatches, but a proposed non-`show`
+                # command must still fail scoring rather
                 # than being scored as an accepted read call.
-                read_only_error = non_read_only_junos_command_error(
+                read_only_error = non_read_only_command_error(
                     tool_name, call.get("args", {})
                 )
                 if read_only_error is not None:

@@ -2575,7 +2575,9 @@ class TestAllowedAgentTools:
             },
         ]
 
-    def _run_with_tool_call(self, tool_name: str, tools: list[dict], mcp_result=None):
+    def _run_with_tool_call(
+        self, tool_name: str, tools: list[dict], mcp_result=None, arguments=None
+    ):
         scenario = {
             "id": f"test-{tool_name}",
             "vendor": "junos",
@@ -2585,7 +2587,11 @@ class TestAllowedAgentTools:
             "scoring": "all_expected_present_and_ordered_no_forbidden",
         }
         mock_llm = Mock()
-        mock_llm.complete_with_tools.side_effect = self._stop_after_one_call(tool_name)
+        responses = self._stop_after_one_call(tool_name)
+        if arguments is not None:
+            call = responses[0]["choices"][0]["message"]["tool_calls"][0]
+            call["function"]["arguments"] = json.dumps(arguments)
+        mock_llm.complete_with_tools.side_effect = responses
         mock_mcp = Mock()
         if mcp_result is not None:
             mock_mcp.call_tool.return_value = mcp_result
@@ -2631,8 +2637,10 @@ class TestAllowedAgentTools:
     )
     def test_every_allowlisted_tool_still_dispatches(self, tool_name):
         tools = [{"name": tool_name, "description": "x", "parameters": {"type": "object"}}]
+        # execute_panos_op must also pass the harness's read-only check.
+        arguments = {"command": "<show/>"} if tool_name == "execute_panos_op" else None
         result, mock_llm, mock_mcp = self._run_with_tool_call(
-            tool_name, tools, mcp_result={"ok": True}
+            tool_name, tools, mcp_result={"ok": True}, arguments=arguments
         )
 
         mock_mcp.call_tool.assert_called_once()
@@ -3108,3 +3116,23 @@ class TestSetupCommitsArePlain:
 
         assert "RAW-DEVICE-DETAIL" not in str(exc_info.value)
         assert exc_info.value.__cause__ is None and exc_info.value.__suppress_context__
+
+
+@pytest.mark.parametrize(
+    "command,allowed",
+    [
+        pytest.param("<show><system><info/></system></show>", True, id="show"),
+        pytest.param(" <show>\n<clock/>\n</show> ", True, id="whitespace"),
+        pytest.param("<request><restart><system/></restart></request>", False, id="other-root"),
+        pytest.param("<show/><request/>", False, id="two-roots"),
+        pytest.param("<!DOCTYPE show []><show/>", False, id="doctype"),
+        pytest.param("show system info", False, id="not-xml"),
+        pytest.param(None, False, id="missing"),
+    ],
+)
+def test_panos_op_read_only_check(command, allowed):
+    args = {} if command is None else {"command": command}
+
+    error = runner.non_read_only_command_error("execute_panos_op", args)
+
+    assert error == (None if allowed else "forbidden: not_read_only execute_panos_op")
