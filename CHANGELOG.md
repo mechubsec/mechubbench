@@ -6,7 +6,7 @@ mechubbench has no tagged releases yet. This list is built from merged pull requ
 
 ### 2027-01-01
 
-- The harness now applies its read-only command check to `execute_panos_op` as well as `execute_junos_command`.
+- The harness now applies its read-only command check to `execute_panos_op` as well as `execute_junos_command` ([#62](https://github.com/mechubsec/mechubbench/pull/62)).
 
 ### 2026-12-29
 
